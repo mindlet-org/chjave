@@ -1,4 +1,5 @@
 // The notch. It says what was just copied, then counts down until it is cleared, as in the app.
+import { sound } from '~/lib/sound/sound';
 import { calm, gsap } from './motion';
 
 const DELAY = 45;
@@ -24,6 +25,7 @@ export function announceEntry(name: string, quiet = false) {
   say.setAttribute('aria-live', quiet ? 'off' : 'polite');
   words(name, island.dataset.copied);
   island.classList.add('on');
+  sound.play('latch');
   const left = { s: DELAY };
   if (quiet) gsap.delayedCall(5, () => { if (running === mine) { mine.kill(); close(); } });
   const mine = running = gsap.timeline()
@@ -34,7 +36,7 @@ export function announceEntry(name: string, quiet = false) {
       onUpdate: () => { say.textContent = island.dataset.clears!.replace('{s}', String(Math.max(left.s, 1))); },
       onStart: () => say.setAttribute('aria-live', 'off'),
     }, 1.8)
-    .add(() => { say.textContent = island.dataset.cleared!; })
+    .add(() => { say.textContent = island.dataset.cleared!; sound.play('tap', { level: -4 }); })
     .add(close, '+=1.6');
 }
 
@@ -45,6 +47,7 @@ export function announceCopy(what?: string) {
   if (what) words(what, island.dataset.copied);
   else words(island.dataset.command!);
   island.classList.add('on');
+  sound.play('latch');
   running = gsap.timeline().set(outline, { strokeDashoffset: 0 }).to(outline, { strokeDashoffset: 1, duration: 2.6, ease: 'none' }).add(close);
 }
 

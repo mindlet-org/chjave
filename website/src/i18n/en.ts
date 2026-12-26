@@ -17,6 +17,7 @@ export const en = {
     other: { href: '/fr', text: 'Français', short: 'FR', lang: 'fr' },
     github: 'GitHub',
     download: 'Download',
+    sound: 'Sound',
   },
   intro: { loading: 'Loading Chjave', skip: 'Skip the intro' },
   island: { copied: 'copied', command: 'Command copied', clears: 'Cleared in {s} s', cleared: 'Clipboard cleared', demo: 'Demo' },

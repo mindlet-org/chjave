@@ -1,6 +1,8 @@
 // The drawer: each file is a plate, a small vault with its secret. They arrive in a heap and file themselves.
 import * as THREE from 'three';
 import { files, noise } from '../entries';
+import { sound } from '../sound/sound';
+import { createDust } from './dust';
 import { color } from './palette';
 import { block, sign } from './shapes';
 import type { View } from './stage';
@@ -30,6 +32,7 @@ export function createDrawer(host: HTMLElement, label: HTMLElement) {
         delay: random() * 0.5,
         lift: 0,
         glow: 0,
+        filed: false,
       };
     });
   });
@@ -40,7 +43,9 @@ export function createDrawer(host: HTMLElement, label: HTMLElement) {
   const bodies = new THREE.InstancedMesh(sign(THICK), body, plates.length);
   const hearts = new THREE.InstancedMesh(block(2, 2, THICK), heart, plates.length);
   bodies.frustumCulled = hearts.frustumCulled = false;
-  scene.add(bodies, hearts);
+  const dust = createDust(420, [70, 34, total + 60], 0.11, 0.42);
+  dust.points.position.set(4, 12, 20);
+  scene.add(bodies, hearts, dust.points);
 
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(14, 22, 18);
@@ -85,11 +90,19 @@ export function createDrawer(host: HTMLElement, label: HTMLElement) {
       if (spot.z < 1 && d < least) [least, best] = [d, i];
     });
     const ready = state.order > 0.92;
+    const before = chosen;
     chosen = ready ? best : -1;
+    // A finger along the files: a page turned, on the side where it is.
+    if (before >= 0 && chosen >= 0 && chosen !== before) sound.play('page', { level: -3, pan: spot.set(0, 0, plates[chosen].z).project(camera).x });
+    dust.drift(time, state.along * 14);
 
     const follow = 1 - Math.exp(-dt * 9);
     plates.forEach((p, i) => {
       const t = ease((state.order - p.delay) / 0.5);
+      if (t > 0.97 !== p.filed) {
+        p.filed = !p.filed;
+        if (p.filed) sound.play('page', { pan: spot.set(0, 0, p.z).project(camera).x });
+      }
       const near = chosen < 0 ? 0 : Math.exp(-((p.z - plates[chosen].z) ** 2) / 22);
       p.lift += (near * 4.6 - p.lift) * follow;
       p.glow += ((i === chosen ? 1 : near * 0.12) - p.glow) * follow;

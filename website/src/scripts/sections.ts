@@ -1,3 +1,4 @@
+import { sideOf, sound } from '~/lib/sound/sound';
 import { ScrollTrigger, calm, gsap, moving, whenNear, wide } from './motion';
 
 const $ = <T extends Element = HTMLElement>(s: string, from: ParentNode = document) => from.querySelector<T>(s)!;
@@ -63,7 +64,9 @@ export function startDrawer() {
     if (calm) return void Object.assign(state, { order: 1.1, along: 0.3 });
     gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '[data-files]', start: 'top 85%', end: 'bottom bottom', scrub: 0.5 } })
       .to(state, { order: 1.05, duration: 0.42 }, 0)
-      .to(state, { along: 1, duration: 0.86, ease: 'power1.inOut' }, 0.14);
+      .to(state, { along: 1, duration: 0.86, ease: 'power1.inOut' }, 0.14)
+      // The last file is in: the drawer shuts.
+      .add(() => { if (state.order > 0.9) sound.play('drawer'); }, 0.56);
   }, '100%');
 }
 
@@ -77,8 +80,14 @@ export function startWall() {
   const x = gsap.quickTo(at, 'x', { duration: 0.35, ease: 'power3', onUpdate: write });
   const y = gsap.quickTo(at, 'y', { duration: 0.35, ease: 'power3', onUpdate: write });
   let held = false;
+  let gone = 0;
   wall.addEventListener('pointermove', (e) => {
     held = true;
+    gone += Math.hypot(e.movementX, e.movementY);
+    if (gone > 120) {
+      gone = 0;
+      sound.play('tick', { level: -4, pan: sideOf(e.clientX) });
+    }
     const box = wall.getBoundingClientRect();
     x(((e.clientX - box.left) / box.width) * 100);
     y(((e.clientY - box.top) / box.height) * 100);
@@ -98,7 +107,13 @@ export function startWall() {
 export function startSharing() {
   const steps = all('.steps li');
   const space = { x: 15, y: 3, width: 2, height: 2 };
-  const now = (i: number) => steps.forEach((s, n) => s.classList.toggle('now', n === i));
+  let step = -1;
+  const now = (i: number) => {
+    if (i === step) return;
+    if (step >= 0) sound.play('tap', { pan: i * 0.6 - 0.6 });
+    step = i;
+    steps.forEach((s, n) => s.classList.toggle('now', n === i));
+  };
   if (calm) {
     gsap.set('.v-folder', { attr: space });
     gsap.set('.v-copy', { x: 12 });
@@ -126,6 +141,7 @@ export function startSharing() {
       .to('.v-print', { opacity: 1, duration: 0.25, stagger: 0.3 }, 3.1)
       .set('.v-copy', { opacity: 1 }, 3.7)
       .to('.v-copy', { x: 12, duration: 0.9 }, 3.7)
+      .add(() => sound.play('latch', { level: -4, pan: 0.4 }), 4.55)
       .to({}, { duration: 0.4 });
   });
   gsap.matchMedia().add(moving, () => {
@@ -135,10 +151,18 @@ export function startSharing() {
 
 const type = (el: HTMLElement, text: string, speed = 0.035) => {
   const n = { i: 0 };
+  let typed = 0;
   return gsap.to(n, {
     i: text.length, duration: text.length * speed, ease: 'none', snap: 'i',
     onStart: () => el.classList.add('typing'),
-    onUpdate: () => { el.textContent = text.slice(0, n.i); },
+    onUpdate: () => {
+      el.textContent = text.slice(0, n.i);
+      // One key in three: it types by itself, so it stays in the background.
+      if (n.i >= typed + 3) {
+        typed = n.i;
+        sound.play('key', { level: -14 });
+      }
+    },
     onComplete: () => el.classList.remove('typing'),
   });
 };
@@ -149,7 +173,7 @@ const scenes: Record<string, (el: HTMLElement) => gsap.core.Timeline> = {
     const line = gsap.timeline({ delay: 0.5 });
     line.from($('.signin__keys', el), { yPercent: 40, autoAlpha: 0, duration: 0.5, ease: 'land' });
     all('kbd', el).forEach((k, i) => line.to(k, { background: '#B6AEEE', color: '#0B0C0F', duration: 0.05 }, 0.7 + i * 0.09).to(k, { clearProps: 'background,color', duration: 0.2 }, 1.3));
-    line.to($('.door rect', el), { x: 5, duration: 0.5, ease: 'door' }, 1.2);
+    line.to($('.door rect', el), { x: 5, duration: 0.5, ease: 'door' }, 1.2).add(() => sound.play('latch', { level: -8 }), 1.4);
     all('[data-type]', el).forEach((b) => line.add(() => b.classList.add('full')).add(type(b, b.dataset.type!, 0.018)));
     return line;
   },
@@ -176,7 +200,8 @@ const scenes: Record<string, (el: HTMLElement) => gsap.core.Timeline> = {
   talk(el) {
     return gsap.timeline({ delay: 0.3 })
       .from(all('p', el), { autoAlpha: 0, y: 18, duration: 0.5, ease: 'land', stagger: 0.75 })
-      .to($('.door rect', el), { x: 5, duration: 0.5, ease: 'door' }, 1.3);
+      .to($('.door rect', el), { x: 5, duration: 0.5, ease: 'door' }, 1.3)
+      .add(() => sound.play('latch', { level: -8 }), 1.5);
   },
 };
 
@@ -212,6 +237,7 @@ export function startKeys() {
   const host = $('[data-caps]');
   const rows = all('[data-keys-row]');
   let current = '';
+  let heard = false;
   const show = (row: HTMLElement) => {
     const keys = row.dataset.keysRow!;
     rows.forEach((r) => r.classList.toggle('now', r === row));
@@ -224,6 +250,9 @@ export function startKeys() {
       return cap;
     }));
     [...host.children].forEach((cap, i) => setTimeout(() => cap.classList.remove('down'), 140 + i * 70));
+    // One press for the whole shortcut, as the fingers do.
+    if (heard) sound.play('key', { level: -8, rate: 0.9 });
+    heard = true;
   };
   show(rows[0]);
   rows.forEach((row) => row.addEventListener('pointerenter', () => show(row)));
@@ -246,4 +275,9 @@ export function startWord() {
     if (calm) return void (state.rise = 1);
     gsap.to(state, { rise: 1, ease: 'none', scrollTrigger: { trigger: host, start: 'top 80%', end: 'bottom 92%', scrub: 0.6 } });
   }, '80%');
+}
+
+/** The buttons that carry the sign: a latch when they are pressed. */
+export function startButtons() {
+  for (const button of all('.button, .bar__get')) button.addEventListener('click', () => sound.play('latch'));
 }

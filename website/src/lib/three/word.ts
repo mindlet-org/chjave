@@ -1,6 +1,7 @@
 // The logotype in 3D, at the foot of the page. The letters rise from the floor, the pointer carries the light.
 import * as THREE from 'three';
 import { GAP, GLYPHS, WIDTH } from '../glyphs';
+import { createDust } from './dust';
 import { color } from './palette';
 import { block, letter } from './shapes';
 import type { View } from './stage';
@@ -33,7 +34,9 @@ export function createWord(host: HTMLElement, drift: () => THREE.Vector2) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), new THREE.MeshStandardMaterial({ color: color('violet-300'), roughness: 0.95, envMapIntensity: 0 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(word, floor);
+  const dust = createDust(260, [90, 34, 90], 0.13, 0.4);
+  dust.points.position.set(0, 16, 45);
+  scene.add(word, floor, dust.points);
 
   // One lamp in front, to read the word. Another behind, so that the word casts its shadow towards us.
   const torch = new THREE.SpotLight(0xffffff, 2600, 140, 0.5, 0.8, 1.9);
@@ -52,6 +55,7 @@ export function createWord(host: HTMLElement, drift: () => THREE.Vector2) {
 
   function tick(_dt: number, time: number) {
     const p = drift();
+    dust.drift(time);
     letters.forEach((mesh, i) => {
       const t = Math.min(Math.max((state.rise - i * 0.1) / 0.5, 0), 1);
       mesh.position.y = -8.4 * (1 - t) ** 3;

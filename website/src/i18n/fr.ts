@@ -19,6 +19,7 @@ export const fr: Dict = {
     other: { href: '/', text: 'English', short: 'EN', lang: 'en' },
     github: 'GitHub',
     download: 'Télécharger',
+    sound: 'Son',
   },
   intro: { loading: 'Chargement de Chjave', skip: 'Passer l’intro' },
   island: { copied: 'copié', command: 'Commande copiée', clears: 'Effacé dans {s} s', cleared: 'Presse-papiers effacé', demo: 'Démo' },

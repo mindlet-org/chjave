@@ -1,8 +1,10 @@
 import { createTurntable } from '~/lib/three/turntable';
 import { getStage } from '~/lib/three/stage';
+import { sound } from '~/lib/sound/sound';
+import { startEar } from './ear';
 import { announceCopy } from './island';
 import { calm, gsap } from './motion';
-import { followBar, startRises, startWord } from './sections';
+import { followBar, startButtons, startRises, startWord } from './sections';
 
 const host = document.querySelector<HTMLElement>('[data-key]')!;
 const stage = getStage();
@@ -23,6 +25,7 @@ const ease = gsap.parseEase('door');
 function leave() {
   gsap.killTweensOf(['[data-leave]', '[data-dot]']);
   gsap.fromTo('[data-leave]', { x: 0 }, { x: 25, duration: 1.4, ease: 'door' });
+  sound.play('latch', { level: -4, pan: 0.5, at: 1.05 });
   const at = { t: 0 };
   gsap.to(at, { t: 1, duration: 1.4, ease: 'none', onUpdate: () => gsap.set('[data-dot]', { x: at.t, y: -ease(at.t) }) });
 }
@@ -52,3 +55,5 @@ document.querySelector('[data-replay]')!.addEventListener('click', () => {
 startRises();
 startWord();
 followBar();
+startEar();
+startButtons();

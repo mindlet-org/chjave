@@ -1,5 +1,6 @@
 // A replica of the quick search of the app: words in any order, and keys that answer.
 import type { Entry } from '~/lib/entries';
+import { sound } from '~/lib/sound/sound';
 import { announceEntry, courier } from './island';
 import { calm, gsap, lenis } from './motion';
 
@@ -64,7 +65,7 @@ export function startSearch(root: HTMLElement) {
       row.append(name, folder);
       if (hit.otp) row.append(Object.assign(document.createElement('em'), { textContent: '2FA' }));
       row.append(Object.assign(document.createElement('b'), { textContent: '↵', ariaHidden: 'true' }));
-      row.addEventListener('pointermove', () => { if (chosen !== i) { chosen = i; select(); } });
+      row.addEventListener('pointermove', () => { if (chosen !== i) { chosen = i; select(); step(); } });
       row.addEventListener('click', () => { touched = true; chosen = i; select(); copy(); });
       return row;
     }));
@@ -78,23 +79,27 @@ export function startSearch(root: HTMLElement) {
     else input.removeAttribute('aria-activedescendant');
   }
 
+  const step = () => sound.play('tick');
+
   function copy(quiet = false) {
     const hit = hits[chosen];
     if (!hit) return;
+    sound.play('return', { level: quiet ? -10 : 0 });
     const from = list.children[chosen].querySelector('b')!;
     const exit = Math.min(root.getBoundingClientRect().right + 14, innerWidth - 26);
     courier(from, exit, () => announceEntry(hit.name, quiet));
   }
 
   input.addEventListener('focus', () => (touched = true));
-  input.addEventListener('input', () => { chosen = 0; draw(); });
+  input.addEventListener('input', () => { chosen = 0; draw(); sound.play('key'); });
   input.addEventListener('keydown', (e) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) {
+    const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (move) {
       e.preventDefault();
       const n = Math.min(hits.length, ROWS);
-      if (n) chosen = (chosen + step + n) % n;
+      if (n) chosen = (chosen + move + n) % n;
       select();
+      step();
     } else if (e.key === 'Enter') {
       e.preventDefault();
       copy();
@@ -107,7 +112,11 @@ export function startSearch(root: HTMLElement) {
 
   // ⌥Space from anywhere on the page, as in the app.
   const caps = document.querySelectorAll<HTMLElement>('.caps [data-cap]');
-  const press = (code: string, down: boolean) => caps.forEach((c) => { if (code.startsWith(c.dataset.cap!)) c.classList.toggle('down', down); });
+  const press = (code: string, down: boolean) => caps.forEach((c) => {
+    if (!code.startsWith(c.dataset.cap!) || c.classList.contains('down') === down) return;
+    c.classList.toggle('down', down);
+    if (down) sound.play('key', { rate: 0.9 });
+  });
   const summon = () => {
     const y = root.getBoundingClientRect().top + scrollY - Math.max((innerHeight - root.offsetHeight) / 2, 72);
     if (lenis) lenis.scrollTo(y, { duration: 1 });
@@ -136,6 +145,7 @@ export function startSearch(root: HTMLElement) {
         input.value = query.slice(0, i);
         chosen = 0;
         draw();
+        sound.play('key', { level: -10 });
         await wait(0.13);
       }
       await wait(0.7);

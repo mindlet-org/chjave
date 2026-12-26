@@ -1,3 +1,4 @@
+import { sound } from '~/lib/sound/sound';
 import type { createVault } from '~/lib/three/vault';
 import { ScrollTrigger, calm, gsap, lenis, moving } from './motion';
 
@@ -68,8 +69,13 @@ export async function startHero() {
   gsap.set(row, { autoAlpha: 0, y: 24 });
   gsap.set(shot, { y: () => innerHeight * REST.y, scale: 0.02, autoAlpha: 0 });
 
+  let skipped = false;
+  const hear = (run: () => void) => () => { if (!skipped) run(); };
   const intro = gsap.timeline({ onComplete: () => scrollThrough(vault, shot) });
   intro
+    .add(hear(() => sound.play('turn')), 0)
+    .add(hear(() => sound.play('bolt')), 1.62)
+    .add(hear(() => sound.play('dive')), 1.95)
     .to(s, { turn: 1, duration: 1.25, ease: 'door' }, 0)
     .to(s, { open: 1, duration: 0.85, ease: 'door' }, 1.4)
     .to(s, { dive: 1, duration: 1.6, ease: 'power3.inOut' }, 1.7)
@@ -79,16 +85,29 @@ export async function startHero() {
     .to(shot, { scale: REST.scale, duration: 1.4, ease: 'land' }, 2.6)
     .to(lines, { yPercent: 0, duration: 1.1, ease: 'land', stagger: 0.08 }, 2.7)
     .to(row, { autoAlpha: 1, y: 0, duration: 0.9, ease: 'land' }, 2.95);
-  $('[data-skip]').addEventListener('click', () => intro.progress(1), { once: true });
+  $('[data-skip]').addEventListener('click', () => { skipped = true; intro.progress(1); }, { once: true });
 }
+
+// Where the open side of each C is: right, up, left, down.
+const SIDES = [0.7, 0, -0.7, 0];
 
 /** The top of the page on scroll: down the corridor to the window, then the light comes up. */
 function scrollThrough(vault: Vault | null, shot: HTMLElement) {
   gsap.matchMedia().add(moving, () => {
     const from = { y: () => innerHeight * REST.y, scale: REST.scale };
     gsap.set(shot, { autoAlpha: 1 });
+    let ring = 0;
     const line = gsap.timeline({
       defaults: { ease: 'none' },
+      // The light answers each C that goes by, with a small tap on its open side.
+      onUpdate() {
+        const passed = vault ? Math.floor(vault.state.travel + 0.4) : 0;
+        if (vault && passed !== ring) {
+          ring = passed;
+          vault.ripple();
+          sound.play('tap', { pan: SIDES[ring % 4], rate: 0.7 + ring * 0.05 });
+        }
+      },
       scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom bottom', scrub: 0.6, invalidateOnRefresh: true },
     });
     line
@@ -96,11 +115,21 @@ function scrollThrough(vault: Vault | null, shot: HTMLElement) {
       .to('[data-copy]', { yPercent: 60, autoAlpha: 0, duration: 0.2, ease: 'power1.in' }, 0.02)
       .fromTo('[data-light]', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.34, ease: 'power1.inOut' }, 0.54)
       .to({}, { duration: 0.12 }, 0.88);
+    const lean = (name: string) => gsap.quickTo({ v: 0 }, 'v', { duration: 0.9, ease: 'power3', onUpdate(this: gsap.core.Tween) { stage.style.setProperty(name, (this.targets()[0] as { v: number }).v.toFixed(3)); } });
+    const stage = $('[data-hero]');
+    const [x, y] = [lean('--lean-x'), lean('--lean-y')];
+    const follow = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      x((e.clientX / innerWidth - 0.5) * 7);
+      y((0.5 - e.clientY / innerHeight) * 5);
+    };
+    stage.addEventListener('pointermove', follow, { passive: true });
     if (vault) {
       line
         .to(vault.state, { travel: 5, align: 1, duration: 0.56, ease: 'power1.inOut' }, 0)
         .fromTo(vault.state, { lift: -REST.y }, { lift: 0, duration: 0.42, ease: 'power2.inOut' }, 0);
     }
+    return () => stage.removeEventListener('pointermove', follow);
   });
 }
 

@@ -55,6 +55,8 @@ const shot = { widths: [640, 1000, 1500, 2000], formats: ['avif', 'webp'] as ['a
     translate: -50% -50%; will-change: transform;
   }
   .hero__shot img { width: 100%; }
+  /* The window leans towards the pointer, the two versions together. */
+  .hero__shot picture { display: block; transform: perspective(1400px) rotateX(calc(var(--lean-y, 0) * 1deg)) rotateY(calc(var(--lean-x, 0) * 1deg)); }
   .hero__light { clip-path: inset(0 100% 0 0); }
 
   .hero__copy { position: absolute; inset: auto 0 clamp(20px, 4svh, 44px); }

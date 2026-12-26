@@ -18,6 +18,7 @@ It opens on http://localhost:4321.
 | A screenshot | `../docs/images/`, shared with the README of the project |
 | A colour, the logotype, the icons | `../design/brand/build_identity.py`, which rewrites what the site uses |
 | The key, the corridor, the files and the logotype in 3D | `src/lib/three/` |
+| The sound: how loud each noise is | `src/lib/sound/mix.ts`; the recordings are in `src/assets/sound/` |
 | The image shown when the link is shared | `npm run share-image`, with the site running |
 
 ## Publishing
@@ -35,3 +36,5 @@ npx wrangler deploy
 - No outside service: no remote font, no analytics, no cookie.
 - The effects are written for Chjave. Nothing is copied from a library whose licence forbids it.
 - With reduced motion, the site reads without movement.
+- The sound is only small noises, when something moves: no music, no ambience. The button of the notch mutes it, and the site remembers.
+- The noises were made with earshot, free to use in any product.

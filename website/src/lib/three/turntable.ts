@@ -1,5 +1,6 @@
 // The key on a turntable: turned with the mouse, a finger or the arrows. Let go, it keeps turning slowly.
 import * as THREE from 'three';
+import { sound } from '../sound/sound';
 import { SHANK, buildKey } from './key';
 import { color } from './palette';
 import type { View } from './stage';
@@ -53,6 +54,7 @@ export function createTurntable(host: HTMLElement) {
   });
 
   let portrait = false;
+  let notch = 0;
   function tick(dt: number) {
     if (!held) {
       const calm = 1 - Math.exp(-dt * 2.2);
@@ -60,6 +62,13 @@ export function createTurntable(host: HTMLElement) {
       speed.pitch += ((0.2 - state.pitch) * 0.9 - speed.pitch) * calm;
       state.yaw += speed.yaw * dt;
       state.pitch += speed.pitch * dt;
+    }
+    // A notch every eighth of a turn, like the wards of a lock. Left alone, the key turns without a word.
+    const now = Math.floor(state.yaw / (Math.PI / 4));
+    if (now !== notch) {
+      notch = now;
+      const pace = Math.min(Math.abs(speed.yaw) / 4, 1);
+      if (pace > 0.12) sound.play('tick', { level: pace * 5, rate: 0.7 + pace * 0.2 });
     }
     state.pitch = THREE.MathUtils.clamp(state.pitch, -1, 1);
     plate.rotation.set(state.pitch, state.yaw, 0, 'XYZ');

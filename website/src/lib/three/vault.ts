@@ -1,6 +1,7 @@
 // The intro and the top of the page: the key is built, turns to its face, opens, and the camera enters through the C.
 // Behind it the same C repeats: the wards of a lock, whose doors line up on scroll.
 import * as THREE from 'three';
+import { createDust } from './dust';
 import { BOW, SHANK, buildKey } from './key';
 import { color } from './palette';
 import { sign } from './shapes';
@@ -58,6 +59,9 @@ export function createVault(host: HTMLElement, pointer: () => THREE.Vector2) {
   tunnel.add(rings, doors);
   rings.frustumCulled = doors.frustumCulled = false;
   scene.add(tunnel);
+  const dust = createDust(260, [3.4, 3.4, 26], 0.022, 0);
+  dust.points.position.z = -BOW;
+  scene.add(dust.points);
   const lamps = [0, 1].map((i) => {
     const lamp = new THREE.PointLight(color('violet-100'), 0, 18, 1.5);
     lamp.position.set(i ? -0.8 : 1.1, i ? 1.2 : -0.9, -BOW - 5 - i * 5);
@@ -84,8 +88,10 @@ export function createVault(host: HTMLElement, pointer: () => THREE.Vector2) {
   const dummy = new THREE.Object3D();
   const violet = color('violet-600');
   const glow = color('lavande');
+  const tint = new THREE.Color();
+  let wave = RINGS; // how far the last wave of light has run, in Cs
 
-  function tick(_dt: number, time: number) {
+  function tick(dt: number, time: number) {
     const s = state;
     const p = pointer();
 
@@ -107,7 +113,11 @@ export function createVault(host: HTMLElement, pointer: () => THREE.Vector2) {
     tunnel.visible = lit > 0;
     walls.color.copy(nuit).lerp(violet, lit);
     light.color.copy(nuit).lerp(glow, lit).multiplyScalar(mix(1, 1.25, lit));
+    wave = Math.min(wave + dt * 11, RINGS + 4);
     lamps.forEach((lamp) => (lamp.intensity = lit * 11));
+    dust.points.visible = lit > 0;
+    dust.material.opacity = 0.55 * lit * smooth(0.4, 1, s.dive);
+    if (lit > 0) dust.drift(time, s.travel * STEP);
 
     background.copy(nuit).lerp(myrte, smooth(0.45, 1, s.dive)).lerp(deep, 0.12 * s.align);
     fog.color.copy(background);
@@ -126,8 +136,9 @@ export function createVault(host: HTMLElement, pointer: () => THREE.Vector2) {
       dummy.updateMatrix();
       rings.setMatrixAt(i, dummy.matrix);
       doors.setMatrixAt(i, dummy.matrix);
+      doors.setColorAt(i, tint.setScalar(1 + 1.5 * Math.exp(-((i - wave) ** 2) / 1.6)));
     }
-    rings.instanceMatrix.needsUpdate = doors.instanceMatrix.needsUpdate = true;
+    rings.instanceMatrix.needsUpdate = doors.instanceMatrix.needsUpdate = doors.instanceColor!.needsUpdate = true;
 
     const start = mix(near, far, facing);
     camera.position.z = mix(start, -BOW - 0.6, s.dive);
@@ -156,5 +167,7 @@ export function createVault(host: HTMLElement, pointer: () => THREE.Vector2) {
       far = portrait ? 46 : 34;
     },
   };
-  return { view, state };
+  /** A wave of light runs down the doors, from the eye to the far end. */
+  const ripple = () => { wave = -1; };
+  return { view, state, ripple };
 }

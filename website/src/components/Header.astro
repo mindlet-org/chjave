@@ -12,10 +12,13 @@ const { t, home = '', other = t.nav.other.href } = Astro.props;
     {t.nav.links.map((l) => <a href={home + l.href}>{l.text}</a>)}
   </nav>
   <!-- The notch of the MacBook. At rest it carries the logotype; after a copy it says what was copied, and counts. -->
-  <div class="island" data-island data-copied={t.island.copied} data-command={t.island.command} data-clears={t.island.clears} data-cleared={t.island.cleared}>
-    <a class="island__logo" href={home || '#top'}><Logotype /></a>
-    <p class="island__say" role="status" aria-live="polite"></p>
-    <svg class="island__count" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1H15V15H1V1H8" pathLength="1" /></svg>
+  <div class="notch">
+    <div class="island" data-island data-copied={t.island.copied} data-command={t.island.command} data-clears={t.island.clears} data-cleared={t.island.cleared}>
+      <a class="island__logo" href={home || '#top'}><Logotype /></a>
+      <p class="island__say" role="status" aria-live="polite"></p>
+      <svg class="island__count" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1H15V15H1V1H8" pathLength="1" /></svg>
+    </div>
+    <button class="ear" type="button" data-ear aria-pressed="false" aria-label={t.nav.sound} title={t.nav.sound}><i></i><i></i><i></i><i></i></button>
   </div>
   <div class="bar__end">
     <a href={other} lang={t.nav.other.lang} hreflang={t.nav.other.lang}>{t.nav.other.short}<span class="sr"> {t.nav.other.text}</span></a>
@@ -54,9 +57,20 @@ const { t, home = '', other = t.nav.other.href } = Astro.props;
   .bar__get { padding: 8px 14px; box-shadow: inset 0 0 0 1px currentColor; }
   .bar__get:hover { background: var(--lavande); color: var(--nuit); box-shadow: none; }
 
+  .notch { align-self: start; position: relative; }
+  /* The ear: four squares when it is off, four bars when it is on, that jump with each noise. */
+  .ear { position: absolute; left: 100%; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: center; gap: 3px; background: #000; color: var(--brume); }
+  .ear::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--nuit-3); }
+  .ear i { width: 3px; height: 18px; background: currentColor; transform: scaleY(max(var(--rest, 0.1667), var(--v, 0))); }
+  .ear[aria-pressed='true'] i { --rest: 0.45; }
+  .ear[aria-pressed='true'] i:nth-child(2) { --rest: 0.8; }
+  .ear[aria-pressed='true'] i:nth-child(4) { --rest: 0.3; }
+  .ear:hover, .ear[aria-pressed='true'] { color: var(--lavande); }
+  .ear:focus-visible { outline-offset: -4px; outline-color: var(--lavande); }
+
   .island {
     --w: 184px;
-    align-self: start; position: relative; width: var(--w); height: 40px; overflow: hidden;
+    position: relative; width: var(--w); height: 40px; overflow: hidden;
     background: #000; color: var(--lait);
     transition: width 0.7s var(--ease-out), height 0.7s var(--ease-out);
   }
@@ -76,9 +90,13 @@ const { t, home = '', other = t.nav.other.href } = Astro.props;
   @media (max-width: 900px) {
     .bar { grid-template-columns: 1fr auto; }
     .bar nav, .bar__code { display: none; }
-    .island { grid-area: 1 / 1; justify-self: start; --w: 144px; }
+    .notch { grid-area: 1 / 1; justify-self: start; }
+    .island { --w: 144px; }
     .island .logotype { width: 100px; }
-    .island.on { --w: min(360px, calc(100vw - 2 * var(--gutter))); z-index: 2; }
+    .island.on { --w: min(360px, calc(100vw - 2 * var(--gutter) - 44px)); }
+    .notch:has(.on) { z-index: 2; }
     .bar__end { grid-area: 1 / 2; }
   }
+  /* The narrowest phones: the notch, its ear, the language and the download fit on one line. */
+  @media (max-width: 400px) { .island { --w: 120px; } .ear { width: 40px; } }
 </style>
