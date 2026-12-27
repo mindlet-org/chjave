@@ -4,8 +4,11 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+# Short on purpose: Cloudflare sends this header with a 404 too, and a file can
+# be missing for a moment while a new version goes live. After ten minutes the
+# browser asks again, and an unchanged file costs nothing (304).
 /_astro/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600
 
 /fonts/*
   Cache-Control: public, max-age=604800
