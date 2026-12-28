@@ -33,6 +33,8 @@ Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.
   that prevent a loss are shorter, and three explanations wait behind an « i ».
 - **The setup shows what it is doing.** While a key is imported or made, or a store copied, a
   card says what GnuPG is doing and for how long, and the rest of the step steps back.
+- **The installation window opens on the corridor of the website**, in 3D: Applications waits
+  at its far end, and the names under the icons read in light and in dark mode.
 
 ### Fixed
 

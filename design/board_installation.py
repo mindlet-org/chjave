@@ -1,17 +1,15 @@
 """Planche 06 : la fenêtre d'installation. Ce que montre l'image disque quand on l'ouvre.
 
 Finder dessine la fenêtre, les deux icônes et leurs noms. Nous ne fournissons que l'image de fond
-(640 × 400 points, et sa version Retina) et la position des icônes. Tout ce qui est écrit ici en
-dehors des icônes et de leurs noms fait donc partie de l'image.
+et la position des icônes. Tout ce qui est écrit ici en dehors des icônes et de leurs noms fait
+donc partie de l'image.
 
-    python3 board_installation.py            la planche
-    python3 board_installation.py --export   le fond retenu (piste A), pour scripts/release.sh
+Ces trois pistes sont celles de la 0.1.0 ; la A a servi jusqu'à la 0.6.0. Depuis la 0.7.0, le fond
+est le couloir en 3D du site, dessiné par son propre code : website/tools/installer-scene.ts.
 """
-import os
 import sys
 
 from kit import *
-from kit import _run
 
 W, H = 640, 400          # l'image de fond, en points
 ICON = 128               # la taille des icônes, réglée dans la fenêtre du Finder
@@ -73,7 +71,7 @@ def squares(color, faded):
 
 
 def fond_porte():
-    """Le fond de la piste A, seul : ce qu'exporte `--export`."""
+    """Le fond de la piste A, seul."""
     with theme(LIGHT):
         fade = ["#D9D2EA", "#C5BBE0", "#AFA2D4", "#9887C6", "#7E6BB5", "#6450A3"]
         bg = [(rect(W, H, fill=C.bg), 0, 0), (mark(14), 40, 34), (heading(C.ink, C.text2), 40, 66)]
@@ -83,7 +81,7 @@ def fond_porte():
 
 
 def route_porte(dark_mode=False):
-    """Piste A, retenue. Le papier Lait, le carré violet qui passe la porte."""
+    """Piste A, retenue jusqu'à la 0.6.0. Le papier Lait, le carré violet qui passe la porte."""
     return stack(W, H, fond_porte() + icons(dark_mode))
 
 
@@ -125,7 +123,8 @@ def make():
         pistes = section(
             "Trois pistes",
             "Même composition pour les trois : le titre en haut à gauche, l'app à gauche, Applications à droite, "
-            "le chemin entre les deux. Seuls le fond et le chemin changent. Retenue : A.",
+            "le chemin entre les deux. Seuls le fond et le chemin changent. Retenue jusqu'à la 0.6.0 : A. "
+            "Depuis, le fond est le couloir du site.",
             [screen("A · La porte", finder(route_porte()),
                     "Le papier de l'app. Le carré violet du signe quitte l'app et passe la porte vers Applications, "
                     "comme il part de l'îlot après une copie. Le plus proche de Chjave.", w=W, tags=("proto",)),
@@ -148,29 +147,5 @@ def make():
                  [pistes, modes], w=2300)
 
 
-DMG = os.path.join(HERE, "..", "scripts", "dmg")
-PAPER_W, PAPER_H = 2560, 1600  # le papier exporté : plus grand que tout écran de Mac, en points
-
-
-def export():
-    """Écrit le fond de l'image disque pour scripts/release.sh : background.png et background@2x.png,
-    que scripts/make-dmg.sh réunit en une image pour écrans Retina. La composition tient dans les
-    640 × 400 du haut à gauche, la taille de la fenêtre à l'ouverture."""
-    os.makedirs(DMG, exist_ok=True)
-    # Le Finder n'étire jamais l'image : elle reste en haut à gauche et le reste de la fenêtre est
-    # blanc. Le papier continue donc bien au-delà de 640 × 400, pour qui agrandit la fenêtre.
-    with theme(LIGHT):
-        paper = [(rect(PAPER_W, PAPER_H, fill=C.bg), 0, 0)]
-    node = stack(PAPER_W, PAPER_H, paper + fond_porte())
-    node["name"], node["x"], node["y"] = "dmg/background", 0, 0
-    for scale, name in ((1, "background"), (2, "background@2x")):
-        base = os.path.join(DMG, name)
-        os.remove(_run(node, base, scale))
-        print(os.path.normpath(base + ".png"))
-
-
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--export"]:
-        export()
-    else:
-        build(make(), only=sys.argv[1] if len(sys.argv) > 1 else None)
+    build(make(), only=sys.argv[1] if len(sys.argv) > 1 else None)
