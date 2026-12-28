@@ -6,7 +6,7 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-27
+## [0.7.0] - 2026-12-28
 
 Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.
 
