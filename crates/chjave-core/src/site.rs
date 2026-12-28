@@ -190,6 +190,14 @@ impl Page {
     pub fn host(&self) -> String {
         self.host.to_string()
     }
+
+    /// The address of an entry made for this page, and for no other port.
+    pub fn address(&self) -> Address {
+        Address {
+            host: self.host.clone(),
+            port: (self.port != 443).then_some(self.port),
+        }
+    }
 }
 
 /// How near a page is to the address of an entry, the nearest first.

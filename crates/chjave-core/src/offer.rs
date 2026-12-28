@@ -7,7 +7,8 @@
 //!   or from what decrypting it once taught ([`crate::usage`]);
 //! - giving reads the address again in the decrypted entry ([`check`]). When
 //!   it is another site, the answer is no, and nothing can change that. When
-//!   there is no address, the answer is no until the person said they know.
+//!   there is no address, the answer is no until the person said they know;
+//!   the site they said it for is then remembered.
 
 use serde::Serialize;
 
@@ -55,10 +56,27 @@ pub fn known_address(path: &str, record: Option<&Record>) -> Option<Address> {
         .or_else(|| Address::from_name(path))
 }
 
+/// The sites the person chose for an entry that names none.
+pub fn chosen_addresses(record: Option<&Record>) -> impl Iterator<Item = Address> {
+    record
+        .into_iter()
+        .flat_map(|record| &record.chosen_sites)
+        .filter_map(|site| Address::parse(site))
+}
+
+fn chosen_nearness(record: Option<&Record>, page: &Page) -> Option<Nearness> {
+    chosen_addresses(record)
+        .filter_map(|address| address.nearness(page))
+        .min()
+}
+
 fn offer(entry: Entry, usage: &Usage, page: &Page) -> (Option<Nearness>, Offer) {
     let record = usage.record(&entry.path);
     let address = known_address(&entry.path, record);
-    let nearness = address.as_ref().and_then(|address| address.nearness(page));
+    let nearness = match &address {
+        Some(address) => address.nearness(page),
+        None => chosen_nearness(record, page),
+    };
     let offer = Offer {
         fit: match (&address, nearness) {
             (_, Some(_)) => Fit::Here,
@@ -101,14 +119,62 @@ pub fn found(entries: &[Entry], usage: &Usage, page: &Page, query: &str, now: u6
 }
 
 /// Whether what a decrypted entry says of its site allows this page.
-/// `without_address`: the person was told that it says nothing, and wants it
-/// all the same.
-pub fn check(address: Option<&Address>, page: &Page, without_address: bool) -> Result<(), Refusal> {
+/// `record` is what is remembered of it: when it says nothing, a site chosen
+/// before is right again. `without_address`: the person was told that it says
+/// nothing, and wants it all the same.
+pub fn check(
+    address: Option<&Address>,
+    record: Option<&Record>,
+    page: &Page,
+    without_address: bool,
+) -> Result<(), Refusal> {
     match address {
         Some(address) if address.nearness(page).is_some() => Ok(()),
         // Said by the entry itself: no question changes it.
         Some(address) => Err(Refusal::OtherSite(address.to_string())),
-        None if without_address => Ok(()),
+        None if without_address || chosen_nearness(record, page).is_some() => Ok(()),
         None => Err(Refusal::NoAddress),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::secret::Secret;
+
+    #[test]
+    fn a_site_chosen_once_is_offered_again_and_no_other() {
+        let mut usage = Usage::default();
+        let path = "clients/vela/directory";
+        let page = Page::parse("https://login.vela.example").unwrap();
+        let trap = Page::parse("https://vela.example.evil.example").unwrap();
+        let allowed = |usage: &Usage, page: &Page, insists: bool| {
+            check(None, usage.record(path), page, insists).is_ok()
+        };
+        assert!(!allowed(&usage, &page, false));
+        assert!(allowed(&usage, &page, true));
+
+        usage.choose_site(path, page.address().to_string());
+        assert!(allowed(&usage, &page, false));
+        assert!(!allowed(&usage, &trap, false));
+
+        // The entry names its site: what was chosen before no longer counts.
+        let secret = Secret::parse("hunter2\nurl: github.com");
+        usage.learn(path, &secret);
+        let address = Address::of_secret(path, &secret);
+        assert_eq!(
+            check(address.as_ref(), usage.record(path), &page, true),
+            Err(Refusal::OtherSite("github.com".into()))
+        );
+    }
+
+    #[test]
+    fn a_chosen_site_keeps_its_port() {
+        let usage = &mut Usage::default();
+        let page = |origin| Page::parse(origin).unwrap();
+        usage.choose_site("dev", page("http://localhost:3000").address().to_string());
+        let record = usage.record("dev");
+        assert!(check(None, record, &page("http://localhost:3000"), false).is_ok());
+        assert!(check(None, record, &page("http://localhost:4000"), false).is_err());
     }
 }

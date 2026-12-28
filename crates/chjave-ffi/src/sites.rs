@@ -143,12 +143,18 @@ impl Vault {
         // Learned either way: next time, the right site finds it.
         self.remember(|usage| usage.learn(&path, &secret));
         let address = Address::of_secret(&path, &secret);
+        let usage = self.usage();
+        let record = usage.record(&path);
         let mut answer = Ok(());
         for page in &site.pages {
-            answer = offer::check(address.as_ref(), page, without_address);
+            answer = offer::check(address.as_ref(), record, page, without_address);
             if answer.is_ok() {
                 break;
             }
+        }
+        // The person knows what the entry does not say: it is not asked twice.
+        if address.is_none() && without_address {
+            self.remember(|usage| usage.choose_site(&path, site.pages[0].address().to_string()));
         }
         Ok(match answer {
             Ok(()) => {
@@ -162,23 +168,24 @@ impl Vault {
         })
     }
 
-    /// Every entry whose site is known. Decrypts nothing.
+    /// Every entry whose site is known, once for each of its sites when the
+    /// person chose them. Decrypts nothing.
     pub fn site_identities(&self) -> Result<Vec<SiteIdentity>> {
         let usage = self.usage();
-        Ok(self
-            .store
-            .entries()?
-            .into_iter()
-            .filter_map(|entry| {
-                let record = usage.record(&entry.path);
-                let address = offer::known_address(&entry.path, record)?;
-                Some(SiteIdentity {
-                    has_otp: record.and_then(|record| record.has_otp).unwrap_or(false),
-                    address: address.to_string(),
-                    path: entry.path,
-                })
-            })
-            .collect())
+        let mut identities = Vec::new();
+        for entry in self.store.entries()? {
+            let record = usage.record(&entry.path);
+            let addresses = match offer::known_address(&entry.path, record) {
+                Some(address) => vec![address],
+                None => offer::chosen_addresses(record).collect(),
+            };
+            identities.extend(addresses.into_iter().map(|address| SiteIdentity {
+                path: entry.path.clone(),
+                address: address.to_string(),
+                has_otp: record.and_then(|record| record.has_otp).unwrap_or(false),
+            }));
+        }
+        Ok(identities)
     }
 
     /// Decrypts the entries never opened here, and those of `changed`, to
