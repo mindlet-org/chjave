@@ -120,7 +120,9 @@ https://developer.apple.com/account/resources/identifiers:
 - Memory: 35 MB at most, list, Face ID and decryption included, in a debug build with a small
   store and an RSA 3072 key.
 
-To verify on an iPhone: the suggestions above the keyboard, for passwords and for codes; how
+On an iPhone 15 Pro, the suggestions above the keyboard work for passwords.
+
+To verify on an iPhone: the same suggestions for 2FA codes; how
 iOS matches a `.domain` identity with subdomains, since it alone knows the page then; the
 memory with a large store.
 

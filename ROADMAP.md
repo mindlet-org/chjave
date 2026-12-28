@@ -188,7 +188,7 @@ does itself; on the Mac the binaries stay, behind the same interface.
 The extension decrypts in its own process, with a small memory budget (about 120 MB):
 the core must stay lean there.
 
-- [ ] (Written, to verify on a device.) Passwords suggested above the keyboard in Safari
+- [x] Passwords suggested above the keyboard in Safari
       and apps. In `pass` the username and address are inside the encrypted file: the app
       learns the site of each entry, and gives iOS the names and the sites, never the
       passwords nor the usernames (`ASCredentialIdentityStore`), after every sync, as soon
