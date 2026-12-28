@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the iPhone app for TestFlight, for the testers of the team.
+# Builds the iPhone app for TestFlight, for the testers of the team, or for the App Store.
 #
 #   1. scripts/build-core.sh   Rust core → Swift package
 #   2. xcodegen                app/project.yml → Chjave.xcodeproj
@@ -8,6 +8,7 @@
 #
 #   scripts/testflight.sh             stops there: dist/testflight/Chjave.ipa
 #   scripts/testflight.sh --upload    sends it to App Store Connect
+#   --store, with or without --upload: a build the App Store can take too
 #
 # Signing. Xcode does it with the account of Mindlet's team (Xcode › Settings ›
 # Accounts): it registers the identifiers of docs/ios.md and makes the profiles the
@@ -26,11 +27,17 @@ BUILD="$ROOT/app/build-release"
 DIST="$ROOT/dist/testflight"
 ARCHIVE="$BUILD/ChjaveMobile.xcarchive"
 OPTIONS="$BUILD/testflight.plist"
-case "${1:-}" in
-    "") DESTINATION=export ;;
-    --upload) DESTINATION=upload ;;
-    *) echo "Unknown option: $1" >&2; exit 2 ;;
-esac
+DESTINATION=export
+# Without --store, the testers of the team only: the build can go neither to other
+# testers nor to the App Store.
+TEAM_ONLY=true
+for option in "$@"; do
+    case "$option" in
+        --upload) DESTINATION=upload ;;
+        --store) TEAM_ONLY=false ;;
+        *) echo "Unknown option: $option" >&2; exit 2 ;;
+    esac
+done
 
 "$ROOT/scripts/build-core.sh"
 
@@ -47,8 +54,6 @@ APP="$ARCHIVE/Products/Applications/Chjave.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")"
 NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
 
-# Testers of the team only: this build can go neither to other testers nor to the
-# App Store. Without it, the choice would be made on the site, once for each build.
 mkdir -p "$DIST"
 cat > "$OPTIONS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,7 +64,7 @@ cat > "$OPTIONS" <<PLIST
 	<key>destination</key><string>$DESTINATION</string>
 	<key>teamID</key><string>H852PCKRZ7</string>
 	<key>signingStyle</key><string>automatic</string>
-	<key>testFlightInternalTestingOnly</key><true/>
+	<key>testFlightInternalTestingOnly</key><$TEAM_ONLY/>
 	<key>manageAppVersionAndBuildNumber</key><false/>
 </dict>
 </plist>

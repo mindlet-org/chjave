@@ -161,6 +161,7 @@ control Finder. The background is the 3D corridor of the website, drawn by its o
 ```
 
 sends a build to App Store Connect, for the testers of the team in TestFlight. Without
-`--upload`, it stops at a signed app in `dist/testflight/`. Before each upload,
+`--upload`, it stops at a signed app in `dist/testflight/`. With `--store`, the App Store can
+take the build too. Before each upload,
 `CURRENT_PROJECT_VERSION` goes up by one in `app/project.yml`, for `ChjaveMobile` and
 `ChjaveAutoFill`.
