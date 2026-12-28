@@ -20,6 +20,7 @@ It opens on http://localhost:4321.
 | The key, the corridor, the files and the logotype in 3D | `src/lib/three/` |
 | The sound: how loud each noise is | `src/lib/sound/mix.ts`; the recordings are in `src/assets/sound/` |
 | The image shown when the link is shared | `npm run share-image`, with the site running |
+| The pictures of the App Store | `npm run store-images`, with the site running, after `scripts/phone-tests.sh` and `scripts/phone-tests.sh --autofill` |
 
 ## Publishing
 
