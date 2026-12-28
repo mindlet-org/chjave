@@ -1,0 +1,70 @@
+# The tests that touch the iPhone app like a person, in a project of their own:
+# scripts/phone-tests.sh makes it. The app they drive is a copy with its own
+# identifier, "Chjave Essai": beside the real one on an iPhone, it shares nothing
+# with it, neither the store nor the keychain. Without the App Group, it has no
+# AutoFill.
+name: ChjaveTests
+
+include: project.yml
+
+targets:
+  ChjaveBench:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/ChjaveMobile
+      - Sources/Shared
+      - path: Sources/Chjave/Assets.xcassets
+      - path: Sources/Chjave/AppIcon.icon
+      - path: Sources/Chjave/Fonts
+        buildPhase: resources
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: Helpers/Libraries.txt
+        buildPhase: resources
+    dependencies:
+      - package: ChjaveCore
+      - package: ChjaveKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.chjave.essai
+        PRODUCT_NAME: Chjave
+        PRODUCT_MODULE_NAME: ChjaveMobile
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Sources/ChjaveMobile/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Chjave Essai
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID opens your vault without typing the passphrase of your key."
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera reads the QR code of a two-factor setup."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "The tests keep their store on the Mac beside this iPhone."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: H852PCKRZ7
+
+  ChjavePhoneTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/PhoneTests
+    dependencies:
+      - target: ChjaveBench
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.chjave.essai.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ChjaveBench
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: H852PCKRZ7
+
+schemes:
+  ChjavePhoneTests:
+    build:
+      targets:
+        ChjaveBench: all
+        ChjavePhoneTests: [test]
+    test:
+      targets: [ChjavePhoneTests]

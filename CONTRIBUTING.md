@@ -98,6 +98,16 @@ node --test browser/tests/logic.test.mjs browser/tests/page.test.mjs
 The tests never touch your own store: each one builds a throwaway store with a throwaway key.
 To run the app on a store of your choice, set `PASSWORD_STORE_DIR` and `GNUPGHOME`.
 
+The iPhone app is touched like a person would, on a made-up store this Mac serves over SSH:
+
+```bash
+./scripts/phone-tests.sh                # two simulators at once, in English and in French
+./scripts/phone-tests.sh en <iPhone>    # an iPhone, unlocked, on the same Wi-Fi
+```
+
+It leaves the pictures of the App Store in `dist/app-store/`. Face ID, the camera and
+AutoFill need a person: check them by hand on an iPhone.
+
 ## Releasing
 
 ```bash
@@ -115,7 +125,7 @@ CHJAVE_NOTARY_PROFILE=chjave ./scripts/release.sh
 
 The certificate lives in the keychain of the Mac that builds. The notary profile is made
 once with `xcrun notarytool store-credentials chjave`. The header of the script explains
-each step.
+each step. Leave the Mac unlocked meanwhile: Finder lays out the disk image.
 
 Then, to put it online:
 
