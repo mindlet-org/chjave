@@ -6,7 +6,8 @@ import XCTest
 /// the bench of scripts/phone-bench.sh, in the simulator or on an iPhone, and
 /// takes the pictures of the App Store on the way.
 ///
-/// What only a person can give is left to them: a face, a camera, AutoFill.
+/// What only a person can give is left to them: a face, a camera, and the
+/// suggestions above the keyboard, which the simulator does not have.
 final class PhoneTests: XCTestCase {
     private let bench = Bench()
     private var app: XCUIApplication!
@@ -30,8 +31,94 @@ final class PhoneTests: XCTestCase {
         readEntry()
         try makeEntry()
         changeEntry()
+        try receiveCode()
         showFolders()
         lockAndOpen()
+    }
+
+    /// AutoFill, on the real app: the copy the other test drives has none.
+    /// Turned on in the settings of iOS, then used in Safari.
+    @MainActor
+    func testAutoFill() throws {
+        try XCTSkipUnless(bench.hasAutoFill, "scripts/phone-tests.sh --autofill installs the real app.")
+        UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: bench.key]], options: [.localOnly: true])
+        app = XCUIApplication(bundleIdentifier: "app.chjave")
+        app.launchArguments = ["-AppleLanguages", "(\(bench.language))", "-AppleLocale", bench.language == "fr" ? "fr_FR" : "en_US"]
+        app.launch()
+        try cloneOverSSH()
+        importKey()
+        openKey()
+
+        tab(2)
+        touch(button("Turn AutoFill on", "Activer le remplissage automatique"))
+        let settings = button("Open the AutoFill settings", "Ouvrir les réglages du remplissage")
+        if settings.waitForExistence(timeout: 5) { settings.tap() }
+        let ios = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        let chjave = ios.switches.matching(NSPredicate(format: "label BEGINSWITH 'Chjave'")).firstMatch
+        XCTAssert(chjave.waitForExistence(timeout: 20), ios.debugDescription)
+        chjave.switches.firstMatch.exists ? chjave.switches.firstMatch.tap() : chjave.tap()
+
+        // The screen of Chjave that iOS then shows: it lives in Settings.
+        let read = ios.buttons.matching(NSPredicate(format: "label IN %@", ["Read the sites", "Lire les sites"])).firstMatch
+        XCTAssert(read.waitForExistence(timeout: 20), ios.debugDescription)
+        sleep(1)
+        picture("8-first")
+        read.tap()
+        enterPassphrase(in: ios)
+        XCTAssert(read.waitForNonExistence(timeout: 20), "The first screen of AutoFill stays.")
+        sleep(1)
+        ios.swipeUp()
+        sleep(1)
+        // Chjave is among the apps that keep the codes, and can be chosen.
+        let codes = ios.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set Up Codes In' OR label BEGINSWITH 'Configurer les codes dans'")).firstMatch
+        XCTAssert(codes.waitForExistence(timeout: 10), ios.debugDescription)
+        codes.tap()
+        let choice = ios.buttons["Chjave"].firstMatch
+        XCTAssert(choice.waitForExistence(timeout: 10), ios.debugDescription)
+        choice.tap()
+        XCTAssert(ios.buttons.matching(NSPredicate(format: "label CONTAINS 'odes' AND label CONTAINS 'Chjave'")).firstMatch.waitForExistence(timeout: 10), ios.debugDescription)
+        picture("9-settings")
+
+        // From the home screen: Safari then has no way back to Settings beside the hour.
+        XCUIDevice.shared.press(.home)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.launch()
+        safari.open(URL(string: "https://github.com/login")!)
+        let password = safari.secureTextFields.firstMatch
+        XCTAssert(password.waitForExistence(timeout: 30), safari.debugDescription)
+        password.tap()
+        sleep(2)
+        picture("0-keyboard")
+        let key = safari.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'passwords' OR label CONTAINS[c] 'mots de passe'")).firstMatch
+        XCTAssert(key.waitForExistence(timeout: 10), safari.debugDescription)
+        key.tap()
+        // With the app of Apple still on, iOS asks which one.
+        let ours = safari.buttons["Chjave"].firstMatch
+        if ours.waitForExistence(timeout: 5) { ours.tap() }
+        let offer = safari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'github.com' AND label CONTAINS[c] 'dev'")).firstMatch
+        XCTAssert(offer.waitForExistence(timeout: 20), safari.debugDescription)
+        sleep(1)
+        picture("6-autofill")
+        offer.tap()
+        enterPassphrase(in: safari)
+        XCTAssert(offer.waitForNonExistence(timeout: 20), "The sheet of AutoFill stays.")
+        sleep(1)
+        XCTAssertNotEqual(password.value as? String, "", "Nothing was filled.")
+        picture("7-filled")
+    }
+
+    /// A picture shows a code that has just begun, not the last second of one.
+    private func waitForAFreshCode() {
+        let age = Int(Date.now.timeIntervalSince1970) % 30
+        if age > 14 { sleep(UInt32(31 - age)) }
+    }
+
+    @MainActor
+    private func enterPassphrase(in host: XCUIApplication) {
+        let passphrase = host.secureTextFields.matching(NSPredicate(format: "placeholderValue IN %@", ["Passphrase", "Phrase secrète", "Phrase de passe"])).firstMatch
+        XCTAssert(passphrase.waitForExistence(timeout: 15), host.debugDescription)
+        passphrase.tap()
+        passphrase.typeText(bench.passphrase + "\n")
     }
 
     // MARK: First launch
@@ -94,6 +181,7 @@ final class PhoneTests: XCTestCase {
         touch(row("github.com"))
         let copy = button("Copy the password", "Copier le mot de passe")
         XCTAssert(copy.waitForExistence(timeout: 20), "The entry did not open.")
+        waitForAFreshCode()
         picture("2-entry")
         copy.tap()
         touch(button("Clear", "Effacer"))
@@ -141,6 +229,33 @@ final class PhoneTests: XCTestCase {
         XCTAssert(element("v2", "V2").waitForExistence(timeout: 20), "The history does not have two versions.")
         back()
         back()
+    }
+
+    /// A site sends the setup of a code, as iOS does for the app chosen under
+    /// "Set Up Codes In". The vault may be locked: the code waits.
+    @MainActor
+    private func receiveCode() throws {
+        app.open(URL(string: "otpauth://totp/Aurore:camille?secret=JBSWY3DPEHPK3PXP&issuer=Aurore")!)
+        let recognized = element("Recognized", "Reconnu", "RECOGNIZED", "RECONNU")
+        let passphrase = app.secureTextFields.firstMatch
+        if !recognized.waitForExistence(timeout: 8), passphrase.exists {
+            passphrase.tap()
+            passphrase.typeText(bench.passphrase + "\n")
+        }
+        XCTAssert(element("Aurore · camille").waitForExistence(timeout: 20), app.debugDescription)
+        let search = app.searchFields.matching(NSPredicate(format: "value == 'Aurore'")).firstMatch
+        XCTAssert(search.waitForExistence(timeout: 5), "The name of the site is not searched.")
+        // Of the two entries of Aurore, the one that has no code yet.
+        picture("6-received")
+        // The list of the vault, behind the sheet, has the same rows: only the one in front can be touched.
+        settle()
+        let name = bench.language == "fr" ? "domaine" : "domain"
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex
+        try XCTUnwrap(rows.first(where: \.isHittable), "\(name) is out of reach.").tap()
+        XCTAssert(element("Type this code on the site to finish.", "Tape ce code sur le site pour terminer.").waitForExistence(timeout: 20), app.debugDescription)
+        waitForAFreshCode()
+        picture("7-added")
+        touch(button("Done", "Terminé", "OK"))
     }
 
     @MainActor
@@ -309,6 +424,7 @@ final class PhoneTests: XCTestCase {
 /// What scripts/phone-tests.sh says of the bench, in the environment.
 private struct Bench {
     let store, studio, passphrase, language, key: String
+    let hasAutoFill: Bool
 
     init() {
         let read = { (name: String) in ProcessInfo.processInfo.environment["BENCH_" + name] ?? "" }
@@ -316,6 +432,7 @@ private struct Bench {
         studio = read("STUDIO")
         passphrase = read("PASSPHRASE")
         language = read("LANGUAGE")
+        hasAutoFill = !read("AUTOFILL").isEmpty
         key = Data(base64Encoded: read("KEY")).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 }
