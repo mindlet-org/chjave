@@ -11,6 +11,7 @@
 #      format Xcode expects for a prebuilt library.
 #   4. cargo builds `chjave`, the command. Here rather than in Xcode: nothing
 #      is built again when only the app changes.
+#   5. scripts/licences.py writes the licences of the libraries inside.
 #
 #   scripts/build-core.sh               every system
 #   scripts/build-core.sh --mac         the Mac only: faster, for work on the Mac app
@@ -21,6 +22,7 @@
 #   app/Packages/ChjaveCore/ChjaveFFI.xcframework
 #   app/Packages/ChjaveCore/Sources/ChjaveCore/chjave_ffi.swift
 #   app/Helpers/chjave             put in the app by scripts/embed-tools.sh
+#   app/Helpers/Libraries.txt      the licences, shown by both apps
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -45,13 +47,13 @@ export CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macosx15.0"
 
 cd "$ROOT"
 
-echo "1/4  Rust core (release: $TARGETS)"
+echo "1/5  Rust core (release: $TARGETS)"
 for target in $TARGETS; do
     rustup target list --installed | grep -qx "$target" || rustup target add "$target"
     cargo build --quiet --release --package chjave-ffi --target "$target"
 done
 
-echo "2/4  Swift bindings"
+echo "2/5  Swift bindings"
 rm -rf "$BUILD"
 mkdir -p "$BUILD/generated" "$BUILD/headers"
 cargo run --quiet --package chjave-ffi --features bindgen --bin uniffi-bindgen -- \
@@ -61,7 +63,7 @@ cp "$BUILD/generated/chjave_ffiFFI.h" "$BUILD/headers/"
 # An XCFramework looks for a file named exactly module.modulemap.
 cp "$BUILD/generated/chjave_ffiFFI.modulemap" "$BUILD/headers/module.modulemap"
 
-echo "3/4  XCFramework"
+echo "3/5  XCFramework"
 rm -rf "$PACKAGE/ChjaveFFI.xcframework"
 set --
 for target in $TARGETS; do
@@ -71,7 +73,7 @@ xcodebuild -create-xcframework "$@" -output "$PACKAGE/ChjaveFFI.xcframework" >/d
 mkdir -p "$PACKAGE/Sources/ChjaveCore"
 cp "$BUILD/generated/chjave_ffi.swift" "$PACKAGE/Sources/ChjaveCore/chjave_ffi.swift"
 
-echo "4/4  Command"
+echo "4/5  Command"
 # The oldest macOS is said to the linker, for this program alone: the reason
 # why it is not a variable is above. A crate is not built twice for it.
 cargo rustc --quiet --release --package chjave-cli --bin chjave --target "$MAC" -- \
@@ -83,5 +85,8 @@ if ! cmp -s "target/$MAC/release/chjave" "$ROOT/app/Helpers/chjave"; then
     rm -f "$ROOT/app/Helpers/chjave"
     cp "target/$MAC/release/chjave" "$ROOT/app/Helpers/chjave"
 fi
+
+echo "5/5  Licences"
+"$ROOT/scripts/licences.py" "$ROOT/app/Helpers/Libraries.txt"
 
 echo "Done: $PACKAGE"

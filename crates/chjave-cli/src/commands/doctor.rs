@@ -15,6 +15,7 @@ use std::env;
 use std::path::Path;
 use std::process::Command;
 
+use chjave_core::Error;
 use chjave_core::dev::quote;
 use chjave_core::git::SyncStatus;
 use chjave_core::health::{self, Health};
@@ -28,6 +29,7 @@ use super::space::state::{self, State};
 use super::status::top_folders;
 use crate::clipboard;
 use crate::context::{self, Ctx, quoted_path};
+use crate::errors::remove_lock;
 use crate::exit::{Exit, Outcome};
 use crate::history::remote_label;
 use crate::messages::Messages;
@@ -292,6 +294,19 @@ fn store(ctx: &Ctx, health: &Health) -> Check {
 fn key(ctx: &Ctx, health: &Health) -> Check {
     let m = &ctx.m;
     let label = m.label_key();
+    match &health.keys_error {
+        Some(Error::KeyringBlocked { lock }) => {
+            let date = ctx.clock.full_date(m, lock.since);
+            return Check::problem("key", label, Level::Repair, m.keyring_blocked())
+                .explained(m.keyring_blocked_why(&lock.machine, &date))
+                .fixed_by(remove_lock(lock));
+        }
+        Some(error) => {
+            return Check::problem("key", label, Level::Repair, m.gpg_failed())
+                .explained(error.to_string());
+        }
+        None => {}
+    }
     let Some(key) = health.usable_keys.first() else {
         return Check::problem("key", label, Level::Repair, m.no_usable_key())
             .explained(m.doctor_encrypted_for(&health.recipients.join(", ")));

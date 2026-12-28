@@ -98,6 +98,16 @@ node --test browser/tests/logic.test.mjs browser/tests/page.test.mjs
 The tests never touch your own store: each one builds a throwaway store with a throwaway key.
 To run the app on a store of your choice, set `PASSWORD_STORE_DIR` and `GNUPGHOME`.
 
+The iPhone app is touched like a person would, on a made-up store this Mac serves over SSH:
+
+```bash
+./scripts/phone-tests.sh                # two simulators at once, in English and in French
+./scripts/phone-tests.sh en <iPhone>    # an iPhone, unlocked, on the same Wi-Fi
+```
+
+It leaves the pictures of the App Store in `dist/app-store/`. Face ID, the camera and
+AutoFill need a person: check them by hand on an iPhone.
+
 ## Releasing
 
 ```bash
@@ -115,7 +125,7 @@ CHJAVE_NOTARY_PROFILE=chjave ./scripts/release.sh
 
 The certificate lives in the keychain of the Mac that builds. The notary profile is made
 once with `xcrun notarytool store-credentials chjave`. The header of the script explains
-each step.
+each step. Leave the Mac unlocked meanwhile: Finder lays out the disk image.
 
 Then, to put it online:
 
@@ -138,10 +148,11 @@ private half stays in its keychain; the public half goes in `app/project.yml`
 (`CHJAVE_UPDATE_KEY`). Keep a copy of the private half somewhere safe (`generate_keys -x`):
 without it, installed copies can never be updated again.
 
-The disk image opens on a window that shows the app, Applications and an arrow between
+The disk image opens on a window that shows the app, Applications and the way between
 them. Finder lays it out, so the first release on a Mac may ask to let the terminal
-control Finder. The background is drawn in `design/board_installation.py`; after a change,
-`python3 design/board_installation.py --export` writes it again to `scripts/dmg/`.
+control Finder. The background is the 3D corridor of the website, drawn by its own code in
+`website/tools/installer-scene.ts`; after a change, `npm run dev` then
+`npm run installer-image`, in `website/`, write it again to `scripts/dmg/`.
 
 ### The iPhone app
 

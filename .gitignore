@@ -22,3 +22,6 @@ app/Packages/ChjaveCore/Sources/ChjaveCore/chjave_ffi.swift
 
 # Release builds: made by scripts/release.sh
 dist/
+
+# The project of scripts/phone-tests.sh
+app/ChjaveTests.xcodeproj/

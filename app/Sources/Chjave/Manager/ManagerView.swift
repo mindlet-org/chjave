@@ -1,7 +1,7 @@
 import ChjaveKit
 import SwiftUI
 
-/// The content of the main window. It only decides which of the four faces
+/// The content of the main window. It only decides which of the five faces
 /// to show; each one is its own view.
 struct ManagerView: View {
     let model: ManagerModel
@@ -13,6 +13,8 @@ struct ManagerView: View {
             switch model.screen {
             case .loading: Color.paper
             case .setup: SetupView(model: model.setup)
+            case .blocked:
+                if let lock = model.setup.keyringLock { BlockedView(setup: model.setup, lock: lock) }
             case .locked: LockedView(model: model)
             case .main:
                 if let importing = model.importing {

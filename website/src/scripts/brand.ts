@@ -4,7 +4,7 @@ import { sound } from '~/lib/sound/sound';
 import { startEar } from './ear';
 import { announceCopy } from './island';
 import { calm, gsap } from './motion';
-import { followBar, startButtons, startRises, startWord } from './sections';
+import { followBar, startButtons, startReplay, startRises, startWord } from './sections';
 
 const host = document.querySelector<HTMLElement>('[data-key]')!;
 const stage = getStage();
@@ -48,12 +48,9 @@ watcher.observe(document.querySelector('.b-motion__stage')!);
 
 document.querySelectorAll<HTMLElement>('[data-copy-text]').forEach((button) =>
   button.addEventListener('click', () => navigator.clipboard.writeText(button.dataset.copyText!).then(() => announceCopy(button.dataset.copyText))));
-document.querySelector('[data-replay]')!.addEventListener('click', () => {
-  try { sessionStorage.removeItem('key-turned'); } catch { /* private browsing */ }
-  location.href = (document.querySelector('.island__logo') as HTMLAnchorElement).href;
-});
 startRises();
 startWord();
 followBar();
 startEar();
 startButtons();
+startReplay();

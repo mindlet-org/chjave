@@ -262,5 +262,5 @@ store, encrypted like a password, synced by Git, readable by any Mac of the pers
 - [x] Signed and notarized builds: Developer ID of Mindlet, accepted by Apple
 - [x] Updates from the app: Sparkle, the appcast on GitHub Releases, signed with EdDSA,
       installed when the app quits
-- [ ] Before the next Mac version: a real update from 0.6.0, whose identifier was
-      `app.mindlet.chjave`, to one named `app.chjave`
+- [x] Before 0.7.0: a real update from 0.6.0, whose identifier was `app.mindlet.chjave`, to
+      one named `app.chjave`. Sparkle accepts it, and the settings follow

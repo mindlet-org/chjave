@@ -6,6 +6,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::keyring_lock::KeyringLock;
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +71,9 @@ pub enum Error {
     LastOwnKey,
     #[error("the public key {key} cannot be used to encrypt")]
     RecipientUnusable { key: String },
+    /// GnuPG would wait for a lock that nobody holds any more.
+    #[error("GnuPG is blocked by a lock left at {}", lock.file.display())]
+    KeyringBlocked { lock: KeyringLock },
     #[error("GnuPG failed: {message}")]
     Gpg { message: String },
     /// A `.gpg-id` names a key whose public half this device does not have.

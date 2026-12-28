@@ -281,3 +281,11 @@ export function startWord() {
 export function startButtons() {
   for (const button of all('.button, .bar__get')) button.addEventListener('click', () => sound.play('latch'));
 }
+
+/** Away from the home page, turning the key again goes back there, to its intro. */
+export function startReplay() {
+  document.querySelector('[data-replay]')!.addEventListener('click', () => {
+    try { sessionStorage.removeItem('key-turned'); } catch { /* private browsing */ }
+    location.href = (document.querySelector('.island__logo') as HTMLAnchorElement).href;
+  });
+}

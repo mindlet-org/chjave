@@ -1,6 +1,6 @@
 # chjave.app
 
-The website of Chjave: the home page and the brand page, in English (`/`) and in French (`/fr`).
+The website of Chjave: the home page, the brand page and the privacy page, in English (`/`) and in French (`/fr`).
 
 ```bash
 npm install

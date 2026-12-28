@@ -18,6 +18,7 @@ pub mod github;
 pub mod gpg;
 pub mod health;
 pub mod import;
+pub mod keyring_lock;
 pub mod keys;
 pub mod offer;
 #[cfg(feature = "native")]

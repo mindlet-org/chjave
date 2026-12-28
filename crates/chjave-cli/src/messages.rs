@@ -1072,6 +1072,29 @@ impl Messages {
         .to_string()
     }
 
+    pub fn keyring_blocked(&self) -> &'static str {
+        self.pick(
+            "GnuPG is blocked by an old lock.",
+            "GnuPG est bloqué par un ancien verrou.",
+        )
+    }
+
+    /// `machine` is the name in the lock, `date` when it was taken.
+    pub fn keyring_blocked_why(&self, machine: &str, date: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "Taken on {date} by {machine}, most often this computer under another name. The program that held it no longer runs here."
+            ),
+            Lang::Fr => format!(
+                "Posé le {date} par {machine}, le plus souvent cet ordinateur sous un autre nom. Le programme qui le tenait ne tourne plus ici."
+            ),
+        }
+    }
+
+    pub fn to_remove_the_lock(&self) -> &'static str {
+        self.pick("To remove it: ", "Pour le retirer : ")
+    }
+
     pub fn gpg_failed(&self) -> String {
         self.pick("GnuPG failed.", "GnuPG a échoué.").to_string()
     }

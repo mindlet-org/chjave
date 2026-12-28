@@ -7,8 +7,8 @@
 # Only tools that come with macOS. Finder lays the window out, through AppleScript:
 # the first run may ask to let the terminal control Finder.
 #
-# The background is drawn in design/board_installation.py (route A) and exported with:
-#   python3 design/board_installation.py --export
+# The background is the corridor of the website, in 3D, drawn by website/tools/installer-image.mjs:
+#   cd website && npm run dev, then npm run installer-image
 set -eu
 
 APP="$1"
@@ -16,13 +16,15 @@ DMG="$2"
 VOLUME="$3"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-# The window, in points, when it opens. The background is larger: Finder never stretches it,
-# so the paper goes on for whoever makes the window bigger. Icons are placed by their centre.
-WIDTH=640
-HEIGHT=400
+# The inside of the window, in points, when it opens. The background is larger: Finder never
+# stretches it, so the corridor goes on for whoever makes the window bigger. Icons are placed by
+# their centre. website/tools/installer-scene.ts draws around the same numbers.
+WIDTH=780
+HEIGHT=480
+TITLE_BAR=32
 ICON=128
-APP_AT="176, 216"
-APPLICATIONS_AT="464, 216"
+APP_AT="172, 300"
+APPLICATIONS_AT="606, 262"
 
 MOUNT="/Volumes/$VOLUME"
 if [ -d "$MOUNT" ]; then
@@ -65,7 +67,7 @@ tell application "Finder"
         set statusbar visible of container window to false
         set pathbar visible of container window to false
         set sidebar width of container window to 0
-        set bounds of container window to {200, 120, 200 + $WIDTH, 120 + $HEIGHT}
+        set bounds of container window to {200, 120, 200 + $WIDTH, 120 + $TITLE_BAR + $HEIGHT}
         set options to the icon view options of container window
         set arrangement of options to not arranged
         set icon size of options to $ICON

@@ -16,6 +16,7 @@ use chjave_core::Error;
 use chjave_core::attachment::LIMIT;
 use chjave_core::dev::quote;
 use chjave_core::git::Repository;
+use chjave_core::keyring_lock::KeyringLock;
 use chjave_core::keys::KnownKeys;
 use chjave_core::share::door;
 use chjave_core::store::Store;
@@ -116,6 +117,14 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
             lines
         }
         Error::KeyLocked { detail } => key_locked(ctx, detail),
+        Error::KeyringBlocked { lock } => {
+            let date = ctx.clock.full_date(m, lock.since);
+            vec![
+                title(m.keyring_blocked()),
+                Line::more().text(m.keyring_blocked_why(&lock.machine, &date)),
+                to_do(m.to_remove_the_lock(), &remove_lock(lock)),
+            ]
+        }
         Error::NoRecipients => vec![
             title(m.no_recipients()),
             Line::more().text(m.no_recipients_why()),
@@ -198,6 +207,11 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
             said(m.word_system(), &source.to_string()),
         ],
     }
+}
+
+/// The command that removes a lock left behind.
+pub fn remove_lock(lock: &KeyringLock) -> String {
+    format!("rm {}", quoted_path(&lock.file))
 }
 
 /// The space whose repository brought `key`, and the name on that key, when

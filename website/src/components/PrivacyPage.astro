@@ -1,0 +1,42 @@
+---
+import type { Dict } from '~/i18n/en';
+import Base from '~/layouts/Base.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+
+const { t } = Astro.props as { t: Dict };
+const p = t.privacy;
+const base = t.lang === 'fr' ? '/fr' : '';
+const other = t.lang === 'fr' ? '/privacy' : '/fr/privacy';
+---
+<Base t={t} title={p.meta.title} description={p.meta.description} path="/privacy">
+  <Header t={t} home={base || '/'} other={other} />
+  <main id="main">
+    <section class="p-head nuit wrap" data-bar="dark">
+      <h1 data-rise><span><span class="line">{p.title}</span></span></h1>
+      <p class="lead">{p.text}</p>
+      <p class="soft">{p.date}</p>
+    </section>
+    <div class="p-parts lait wrap" data-bar="light">
+      {p.parts.map((part) => (
+        <section>
+          <h2>{part.title}</h2>
+          <div>{part.text.map((text) => <p>{text}</p>)}</div>
+        </section>
+      ))}
+    </div>
+  </main>
+  <Footer t={t} />
+</Base>
+<script>import '~/scripts/page';</script>
+
+<style is:global>
+  .p-head { display: grid; gap: 24px; align-content: end; min-height: 62svh; padding-block: calc(var(--bar) + 64px) clamp(40px, 6vw, 88px); }
+  .p-head h1 { font-size: var(--t-1); max-width: 9em; }
+  .p-parts { padding-block: clamp(24px, 4vw, 56px) var(--space); }
+  .p-parts section { display: grid; grid-template-columns: 5fr 7fr; gap: 20px clamp(32px, 5vw, 96px); padding-block: clamp(28px, 3.4vw, 52px); border-top: 1px solid var(--line); }
+  .p-parts section:first-child { border-top: 0; }
+  .p-parts h2 { font-size: var(--t-2); letter-spacing: -0.03em; line-height: 1.12; }
+  .p-parts section > div { display: grid; gap: 1em; max-width: 40em; }
+  @media (max-width: 900px) { .p-parts section { grid-template-columns: 1fr; } }
+</style>

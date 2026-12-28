@@ -141,7 +141,7 @@ export const fr: Dict = {
   footer: {
     word: 'Chjave veut dire « clé » en corse.',
     replay: 'Refaire tourner la clé',
-    links: { docs: 'Documentation', security: 'Signaler une faille', changelog: 'Nouveautés', contribute: 'Contribuer', brand: 'Marque' },
+    links: { docs: 'Documentation', security: 'Signaler une faille', changelog: 'Nouveautés', contribute: 'Contribuer', brand: 'Marque', privacy: 'Confidentialité et mentions légales' },
     by: 'Fait par Mindlet',
     credit: 'pass est l’œuvre de Jason A. Donenfeld.',
   },
@@ -165,6 +165,41 @@ export const fr: Dict = {
     again: 'Rejouer',
     back: 'Retour au site',
     rights: 'Le nom Chjave et son logo ne sont pas couverts par la GPL : une version modifiée porte un autre nom.',
+  },
+  privacy: {
+    meta: { title: 'Chjave : confidentialité', description: 'Ce que les apps Chjave et ce site font de tes données. Ni compte, ni mesure d’audience, ni publicité.' },
+    title: 'Chjave ne collecte rien',
+    text: 'Ni compte, ni mesure d’audience, ni publicité. Tes mots de passe vont de tes appareils au dépôt Git que tu as choisi, et Mindlet ne les reçoit jamais.',
+    date: 'Dernière mise à jour le 27 décembre 2026.',
+    parts: [
+      { title: 'Sur tes appareils', text: [
+        'Chaque entrée est un fichier chiffré pour ta clé. Son nom est lisible, son contenu ne l’est pas.',
+        'Sur l’iPhone, ta clé privée reste sous sa phrase secrète dans le trousseau de cet iPhone, et ne passe jamais sur un autre appareil. Sur le Mac, c’est GnuPG qui la garde, et Chjave ne la lit jamais.',
+        'Chjave retient le site de tes entrées, pour les retrouver sans rien déchiffrer. Pour le remplissage automatique, iOS connaît le nom des entrées et leur site, jamais un mot de passe ni un identifiant.',
+        'L’appareil photo lit le QR code d’une double authentification et ne garde aucune image. Face ID et Touch ID appartiennent au système : Chjave apprend seulement s’ils t’ont reconnu.',
+      ] },
+      { title: 'Ce qui en sort', text: [
+        'Le dépôt que tu as choisi, sur GitHub ou ailleurs, reçoit tes fichiers chiffrés, le nom de tes entrées, ainsi que le nom et l’adresse e‑mail de ta clé, qui signent chaque changement. Ce que son hébergeur en fait est écrit dans ses propres règles.',
+        'L’app Mac demande à GitHub s’il existe une nouvelle version. GitHub voit ton adresse IP. Tu peux l’arrêter dans Réglages, À propos.',
+        'L’assistant de l’app Mac est éteint tant que tu n’as pas enregistré une clé API d’Anthropic. Il envoie ensuite à Anthropic la phrase que tu écris et, selon ton choix, le nom de tes dossiers ou de tes entrées. Il n’envoie jamais un mot de passe, un code, une note ou un fichier.',
+        'Si tu branches ton propre assistant avec « chjave mcp », il peut lire les noms, les identifiants et les adresses, et les notes quand il les demande. Il ne reçoit jamais un mot de passe ni un code.',
+      ] },
+      { title: 'Ce qu’Apple nous donne', text: [
+        'Si tu as accepté, dans les réglages de ton appareil, de partager les données de plantage avec les développeurs, Apple peut nous transmettre des rapports qui ne disent pas qui tu es. Si tu testes Chjave avec TestFlight, Apple nous transmet aussi les remarques que tu envoies. Nous nous en servons seulement pour corriger l’app.',
+      ] },
+      { title: 'Ce site', text: [
+        'Il n’a ni cookie, ni formulaire, ni mesure d’audience. Cloudflare l’héberge et traite des données techniques, comme ton adresse IP, pour afficher les pages et les protéger, ce qui relève de notre intérêt légitime. Cela peut se faire aux États-Unis, dans le cadre du Data Privacy Framework entre l’Union européenne et les États-Unis.',
+        'Ton navigateur retient si tu as coupé le son et si tu as vu l’introduction. Ces informations n’en sortent jamais.',
+      ] },
+      { title: 'Tes droits', text: [
+        'Pour tout effacer, supprime l’app et ton dépôt : nous n’en avons aucune copie.',
+        'Si tu nous écris, nous gardons ton message le temps de te répondre et d’assurer le suivi. Tu peux demander à le consulter, à le corriger ou à l’effacer, à hello@mindlet.org. Si notre réponse ne te convient pas, tu peux saisir la CNIL sur www.cnil.fr.',
+      ] },
+      { title: 'Mentions légales', text: [
+        'Chjave et chjave.app sont édités par Mindlet, société par actions simplifiée (SAS) au capital de 500 €, 943 845 743 RCS Bastia. Siège social : Lotissement Rumana, entrée lot 1, U Cateraghju, 20270 Aléria, France. Téléphone : +33 6 98 19 09 18. E‑mail : hello@mindlet.org. Directeur de la publication : Mehdi Ghoulam, président.',
+        'Hébergeur du site : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis. Téléphone : +1 650 319 8930.',
+      ] },
+    ],
   },
   notFound: { title: 'Aucune clé n’ouvre cette page', text: 'Elle n’existe pas, ou elle a changé d’adresse.', back: 'Retour à l’accueil' },
 };

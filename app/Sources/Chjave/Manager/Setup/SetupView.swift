@@ -12,29 +12,50 @@ struct SetupView: View {
             SetupRail(model: model)
             Rectangle().fill(Color.hairline).frame(width: 1)
             VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 28) {
-                        head
-                        VStack(alignment: .leading, spacing: 12) {
-                            switch model.step {
-                            case .store: StoreStep(model: model)
-                            case .key: KeyStep(model: model)
-                            case .backup: BackupStep(model: model)
-                            case .mac: MacStep(model: model)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 28) {
+                            head
+                            VStack(alignment: .leading, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    switch model.step {
+                                    case .store: StoreStep(model: model)
+                                    case .key: KeyStep(model: model)
+                                    case .backup: BackupStep(model: model)
+                                    case .mac: MacStep(model: model)
+                                    }
+                                }
+                                // Nothing can be chosen meanwhile: the eye goes to what is going on.
+                                .disabled(model.isWorking)
+                                .opacity(model.isWorking ? 0.4 : 1)
+                                outcome.id(Self.outcome)
                             }
-                            if let failure = model.failure { Banner(failure) }
                         }
+                        .padding(.horizontal, 56)
+                        .padding(.top, 48)
+                        .padding(.bottom, 24)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 56)
-                    .padding(.top, 48)
-                    .padding(.bottom, 24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .scrollIndicators(.never)
+                    .scrollBounceBehavior(.basedOnSize)
+                    // Below the options of a small window, it would not be seen.
+                    .onChange(of: model.isWorking) { proxy.scrollTo(Self.outcome) }
                 }
-                .scrollIndicators(.never)
-                .scrollBounceBehavior(.basedOnSize)
                 Rule()
                 foot
             }
+        }
+    }
+
+    private static let outcome = "outcome"
+
+    /// What is going on, then why it failed: at the same place.
+    @ViewBuilder
+    private var outcome: some View {
+        if let activity = model.activity {
+            ActivityCard(activity: activity)
+        } else if let failure = model.failure {
+            Banner(failure)
         }
     }
 
@@ -60,14 +81,15 @@ struct SetupView: View {
         HStack(spacing: 10) {
             if model.step != .store {
                 ActionButton(title: .setupBack, kind: .ghost, key: "⌘←") { model.back() }
+                    .disabled(model.isWorking)
             }
-            if model.step == .store && model.storeChoices.count > 1 || model.step == .key {
+            if !model.isWorking, model.step == .store && model.storeChoices.count > 1 || model.step == .key {
                 KeyHint(key: "↑↓", action: .footerChoose).padding(.leading, model.step == .store ? 0 : 12)
             }
             Spacer(minLength: 10)
-            if model.isWorking { SystemLabel(.setupWorking, color: .ink).padding(.trailing, 6) }
             if model.step == .backup {
                 ActionButton(title: .setupLater, kind: .ghost, key: "⌘→") { model.postponeBackup() }
+                    .disabled(model.isWorking)
             }
             ActionButton(title: action, key: "↵") { model.advance() }
                 .disabled(!model.canAdvance)
@@ -281,6 +303,8 @@ private struct StoreStep: View {
                         Found(
                             title: String(localized: .setupStoreFoundKey(name: key.name)),
                             detail: key.shortId + " · " + Formats.expiry(of: key))
+                    } else if health.keysError != nil {
+                        Found(title: String(localized: .setupStoreFoundUnreadable), detail: nil, isMissing: true)
                     } else {
                         Found(title: String(localized: .setupStoreFoundNoKey), detail: nil, isMissing: true)
                     }
@@ -385,6 +409,8 @@ private struct KeyStep: View {
         )
         // The name takes the keyboard as soon as "create" is chosen, one turn later: its field is not there yet.
         .task(id: model.keyChoice) { focus = model.keyChoice == .create ? .name : nil }
+        // Without it, a list with no key would say that there is none.
+        if let error = model.health?.keysError, model.failure == nil { Banner(Failure(error)) }
     }
 
     private func describe(_ option: SetupModel.KeyOption) -> String {

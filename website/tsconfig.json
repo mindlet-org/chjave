@@ -1,6 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src"],
+  "include": [".astro/types.d.ts", "src", "tools/*.ts"],
   "compilerOptions": { "baseUrl": ".", "paths": { "~/*": ["src/*"], "@brand/*": ["../design/brand/*"],
       "@shots/*": ["../docs/images/*"] } }
 }
