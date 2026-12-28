@@ -145,6 +145,7 @@ final class StatusItemController {
         case .confirm: if let line = model.selection { model.run(line) }
         case .escape: menu.orderOut(nil)
         case .sync: model.run(.sync)
+        case .third: return model.copyUsername()
         case .alternate: return false
         }
         return true

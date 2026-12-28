@@ -22,31 +22,41 @@ final class MainMenu: NSMenu {
         {
             return false
         }
-        guard event.type == .keyDown, event.modifierFlags.contains(.command), let item = item(matching: event),
-            let menu = item.menu
-        else {
+        let items = event.type == .keyDown && event.modifierFlags.contains(.command) ? items(matching: event) : []
+        guard let first = items.first else {
             // Not one of ours to match: what macOS adds by itself (the
             // emoji picker, window tiling) keeps working.
             return super.performKeyEquivalent(with: event)
         }
         // A floating panel answers its own keys. Of the menu bar, only the
         // standard commands reach it: paste, quit…
-        if event.window is FloatingPanel, item.target != nil { return false }
+        if event.window is FloatingPanel, first.target != nil { return false }
         eventWindow = event.window
         defer { eventWindow = nil }
-        menu.update()
+        // Two lines can print one shortcut: `⌘⇧E` copies the export of a
+        // secret for developers, and makes a space anywhere else. The first
+        // one that can run does.
+        for item in items {
+            guard let menu = item.menu else { continue }
+            menu.update()
+            guard item.isEnabled else { continue }
+            menu.performActionForItem(at: menu.index(of: item))
+            return true
+        }
         // Greyed out: the window in front decides what the key means there.
-        guard item.isEnabled else { return false }
-        menu.performActionForItem(at: menu.index(of: item))
-        return true
+        return false
     }
 
-    /// The item whose shortcut is this key press, in this menu or below.
+    func item(matching event: NSEvent) -> NSMenuItem? {
+        items(matching: event).first
+    }
+
+    /// The items whose shortcut is this key press, in this menu and below.
     ///
     /// AppKit would look for it by itself, through the keyboard layout in
     /// use. Doing it here, with `shortcutCharacter`, gives the same answer
     /// on every layout: `⌘1` is the 1 key on a French keyboard too.
-    func item(matching event: NSEvent) -> NSMenuItem? {
+    private func items(matching event: NSEvent) -> [NSMenuItem] {
         let held = event.modifierFlags.intersection(Self.modifiers)
         let character: String? =
             switch event.specialKey {
@@ -54,7 +64,7 @@ final class MainMenu: NSMenu {
             case .carriageReturn, .enter: "\r"
             default: event.shortcutCharacter
             }
-        guard let character, !character.isEmpty else { return nil }
+        guard let character, !character.isEmpty else { return [] }
         return Self.find(in: self) { item in
             // A shortcut with the Globe key belongs to macOS.
             item.keyEquivalent == character && item.keyEquivalentModifierMask.intersection(Self.modifiers) == held
@@ -64,15 +74,11 @@ final class MainMenu: NSMenu {
 
     private static let modifiers: NSEvent.ModifierFlags = [.command, .shift, .option, .control]
 
-    private static func find(in menu: NSMenu, where matches: (NSMenuItem) -> Bool) -> NSMenuItem? {
-        for item in menu.items {
-            if let submenu = item.submenu {
-                if let found = find(in: submenu, where: matches) { return found }
-            } else if !item.keyEquivalent.isEmpty, !item.isHidden, matches(item) {
-                return item
-            }
+    private static func find(in menu: NSMenu, where matches: (NSMenuItem) -> Bool) -> [NSMenuItem] {
+        menu.items.flatMap { item in
+            if let submenu = item.submenu { return find(in: submenu, where: matches) }
+            return !item.keyEquivalent.isEmpty && !item.isHidden && matches(item) ? [item] : []
         }
-        return nil
     }
 }
 

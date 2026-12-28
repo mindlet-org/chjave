@@ -8,6 +8,8 @@ enum PanelKey {
     case confirm
     /// `⌘↵`: the second action.
     case alternate
+    /// `⌥↵`: the third one.
+    case third
     /// `⌘S`.
     case sync
 
@@ -22,6 +24,7 @@ enum PanelKey {
         case (.downArrow, _, []): self = .down
         case (.carriageReturn, _, []), (.enter, _, []): self = .confirm
         case (.carriageReturn, _, .command), (.enter, _, .command): self = .alternate
+        case (.carriageReturn, _, .option), (.enter, _, .option): self = .third
         case (_, "\u{1b}", []): self = .escape
         case (_, "s", .command): self = .sync
         default: return nil

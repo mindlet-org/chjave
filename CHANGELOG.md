@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **`⌥↵` copies the username in the quick search**, beside `↵` for the password and `⌘↵` for
+  the 2FA code, and on an entry of the menu bar.
+
+### Fixed
+
+- **`⌘⇧E` makes a space again.** It did nothing unless a dev secret was selected, whose
+  `export` line it copies.
+
 ## [0.7.0] - 2026-12-28
 
 Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.

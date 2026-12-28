@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 newEntry: { manager.show(newEntry: true) },
                 openApp: { manager.show() },
                 copyPassword: { panel.copy(.password, of: $0) },
+                copyUsername: { panel.copy(.username, of: $0) },
                 openEntry: { manager.show(entry: $0.path) },
                 sync: { [services] in Task { await services.vault.synchronize() } },
                 lock: { [services] in services.lock.lock() },

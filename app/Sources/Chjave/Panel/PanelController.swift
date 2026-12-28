@@ -4,7 +4,7 @@ import ChjaveKit
 import SwiftUI
 
 /// Shows and hides the search panel, and turns its keys into actions:
-/// move the selection, copy the password, copy the two-factor code.
+/// move the selection, copy the password, the two-factor code or the username.
 @MainActor
 final class PanelController {
     let panel: FloatingPanel
@@ -49,6 +49,7 @@ final class PanelController {
         case .escape: hide()
         case .confirm: if let entry = model.selectedEntry { copy(.password, of: entry) }
         case .alternate: if let entry = model.selectedEntry { copy(.otp, of: entry) }
+        case .third: if let entry = model.selectedEntry { copy(.username, of: entry) }
         case .sync: Task { await services.vault.synchronize() }
         }
         return true
@@ -83,9 +84,9 @@ final class PanelController {
         }
     }
 
-    /// Decrypts an entry and puts its password, or its two-factor code, in
-    /// the clipboard. On success the panel closes and the island says what was
-    /// copied. On failure the panel opens and says why.
+    /// Decrypts an entry and puts its password, its two-factor code or its
+    /// username in the clipboard. On success the panel closes and the island
+    /// says what was copied. On failure the panel opens and says why.
     func copy(_ kind: ClipboardModel.Kind, of entry: Entry) {
         guard !model.isWorking else { return }
         model.isWorking = true
@@ -101,7 +102,10 @@ final class PanelController {
                     let code = try secret.oneTimeCode()
                     services.clipboard.copySecret(
                         code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
-                case .password, .username, .export, .reference, .commit:
+                case .username:
+                    guard let username = secret.username?.nonBlank else { return show(Self.noUsername) }
+                    services.clipboard.copyPlain(username, kind: .username, entryPath: entry.path)
+                case .password, .export, .reference, .commit:
                     services.clipboard.copySecret(
                         secret.password, kind: .password, entryPath: entry.path,
                         lifetime: services.settings.clipboardLifetime)
@@ -110,13 +114,20 @@ final class PanelController {
                 await services.vault.markUsed(entry.path)
             } catch is Locked {
             } catch {
-                model.failure = Failure(error)
-                if !panel.isVisible {
-                    place()
-                    panel.makeKeyAndOrderFront(nil)
-                }
+                show(Failure(error))
             }
         }
+    }
+
+    private static let noUsername = Failure(
+        label: .errorLabelEntry, title: .errorNoUsernameTitle, detail: .errorNoUsernameDetail)
+
+    /// Says why nothing was copied, in the panel, which GnuPG may have hidden.
+    private func show(_ failure: Failure) {
+        model.failure = failure
+        guard !panel.isVisible else { return }
+        place()
+        panel.makeKeyAndOrderFront(nil)
     }
 
     /// Centres the panel on the screen under the pointer, a little above the

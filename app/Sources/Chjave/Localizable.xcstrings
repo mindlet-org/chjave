@@ -10141,6 +10141,23 @@
         }
       }
     },
+    "panel.key.username": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "username"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "identifiant"
+          }
+        }
+      }
+    },
     "panel.search.placeholder": {
       "extractionState": "manual",
       "localizations": {
@@ -16884,6 +16901,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un espace ne peut ni en contenir un autre, ni être dedans. Déplace d’abord le dossier."
+          }
+        }
+      }
+    },
+    "error.noUsername.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry has no username."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette entrée n’a pas d’identifiant."
+          }
+        }
+      }
+    },
+    "error.noUsername.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one from the entry in the Chjave window."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute-le depuis l’entrée, dans la fenêtre Chjave."
           }
         }
       }
