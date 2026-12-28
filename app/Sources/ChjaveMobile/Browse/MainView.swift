@@ -6,6 +6,7 @@ struct MainView: View {
     @Environment(PhoneVault.self) private var vault
 
     var body: some View {
+        @Bindable var vault = vault
         TabView {
             Tab("All", image: "Icons/menu") {
                 VaultStack { EntryListView() }
@@ -24,5 +25,6 @@ struct MainView: View {
                 CopyBanner(notice: notice)
             }
         }
+        .sheet(item: $vault.received) { ReceivedCodeView(received: $0) }
     }
 }

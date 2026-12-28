@@ -102,11 +102,12 @@ The iPhone app is touched like a person would, on a made-up store this Mac serve
 
 ```bash
 ./scripts/phone-tests.sh                # two simulators at once, in English and in French
+./scripts/phone-tests.sh --autofill     # AutoFill: the settings of iOS, then Safari
 ./scripts/phone-tests.sh en <iPhone>    # an iPhone, unlocked, on the same Wi-Fi
 ```
 
 It leaves the pictures of the App Store in `dist/app-store/`. Face ID, the camera and
-AutoFill need a person: check them by hand on an iPhone.
+the suggestions above the keyboard need a person: check them by hand on an iPhone.
 
 ## Releasing
 

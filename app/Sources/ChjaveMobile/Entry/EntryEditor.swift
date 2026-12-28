@@ -7,7 +7,7 @@ import SwiftUI
 /// a commit, sent at once.
 struct EntryEditor: View {
     enum Mode {
-        case new(folder: String)
+        case new(EntryDraft)
         case edit(path: String, secret: SecretData)
     }
 
@@ -39,7 +39,7 @@ struct EntryEditor: View {
         self.mode = mode
         self.onSave = onSave
         let draft: EntryDraft = switch mode {
-        case .new(let folder): EntryDraft(folder: folder)
+        case .new(let draft): draft
         case .edit(let path, let secret): EntryDraft(path: path, secret: secret)
         }
         _draft = State(initialValue: draft)

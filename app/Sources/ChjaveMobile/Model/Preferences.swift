@@ -18,6 +18,9 @@ enum Preferences {
     /// known of their site may be old.
     static let toLearnKey = "autofill.toLearn"
 
+    /// The person was offered to turn AutoFill on: the settings are enough then.
+    static let autoFillOfferedKey = "autofill.offered"
+
     /// What AutoFill reads as well. What was chosen before it existed is
     /// copied there once. Unsafe in name only: Apple documents UserDefaults as
     /// safe from any thread.
@@ -64,7 +67,7 @@ enum Preferences {
     /// can stay.
     static func reset(keepingAccess: Bool) {
         let access = keepingAccess ? [] : [remoteKey, httpsUserKey, spaceLoginsKey]
-        for key in access + [faceIDKey, lockDelayKey, clipboardDelayKey, toLearnKey] {
+        for key in access + [faceIDKey, lockDelayKey, clipboardDelayKey, toLearnKey, autoFillOfferedKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         shared.removeObject(forKey: faceIDKey)

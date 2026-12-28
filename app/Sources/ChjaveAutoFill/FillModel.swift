@@ -104,6 +104,8 @@ final class FillModel {
             }
             self.vault = vault
             self.offers = offers.filter(suits)
+            // Turned on after the last sync: iOS knows no entry yet.
+            Task { await AutoFill.publish(from: vault) }
         } catch {
             failure = describe(error)
         }
@@ -179,6 +181,8 @@ final class FillModel {
         defer { working = nil }
         do {
             guard let secret = try await read(path, from: vault, insists: insists) else { return }
+            // The site is remembered: next time, above the keyboard.
+            if insists { await AutoFill.publish(from: vault) }
             switch need {
             case .password:
                 answer(.password(user: secret.username ?? "", password: secret.password))
@@ -266,6 +270,17 @@ final class FillModel {
             waiting = nil
             await choose(next.path, insists: next.insists)
         }
+    }
+
+    // MARK: The first time
+
+    /// Reads the site of every entry, once, and gives them to iOS: they show
+    /// above the keyboard from then on. False when the person did not open.
+    func learnSites() async -> Bool {
+        if !isOpen { await open() }
+        guard isOpen, let vault else { return false }
+        await AutoFill.update(from: vault, changed: [], isOpen: true)
+        return true
     }
 
     /// Forgets the keys.

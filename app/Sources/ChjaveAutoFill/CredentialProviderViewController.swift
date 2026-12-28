@@ -31,12 +31,26 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         ))
     }
 
+    /// The person just turned Chjave on in the settings of iOS.
+    override func prepareInterfaceForExtensionConfiguration() {
+        let model = FillModel(.password, for: [])
+        self.model = model
+        host(FirstTimeView(model: model) { [weak self] in
+            self?.model?.close()
+            self?.extensionContext.completeExtensionConfigurationRequest()
+        })
+    }
+
     // MARK: What it gets
 
     private func show(_ model: FillModel) {
         self.model = model
         model.answer = { [weak self] in self?.finish($0) }
-        let host = UIHostingController(rootView: FillView(model: model).tint(.highlight))
+        host(FillView(model: model))
+    }
+
+    private func host(_ screen: some View) {
+        let host = UIHostingController(rootView: screen.tint(.highlight))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

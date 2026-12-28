@@ -359,6 +359,16 @@
         }
       }
     },
+    "Add to an entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à une entrée"
+          }
+        }
+      }
+    },
     "Add to the entry" : {
       "localizations" : {
         "fr" : {
@@ -375,6 +385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajout de %@"
+          }
+        }
+      }
+    },
+    "Added to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouté à %@."
           }
         }
       }
@@ -575,6 +595,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérifier la clé"
+          }
+        }
+      }
+    },
+    "Chjave fills your passwords." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chjave remplit tes mots de passe."
+          }
+        }
+      }
+    },
+    "Chjave understands the codes that change every 30 seconds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chjave comprend les codes qui changent toutes les 30 secondes."
           }
         }
       }
@@ -949,6 +989,16 @@
         }
       }
     },
+    "Fill your passwords from the keyboard" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplis tes mots de passe depuis le clavier"
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "fr" : {
@@ -1038,6 +1088,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Immédiatement"
+          }
+        }
+      }
+    },
+    "iOS asks once whether Chjave may do it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS demande une fois si Chjave peut le faire."
           }
         }
       }
@@ -1455,6 +1515,16 @@
         }
       }
     },
+    "Nothing says which site %@ is for. Make sure that %@ is the right one: Chjave will offer it there from now on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne dit à quel site %1$@ appartient. Vérifie que %2$@ est le bon : Chjave le proposera ensuite sur ce site."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "fr" : {
@@ -1491,6 +1561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "gpg --armor --export-secret-keys TA-CLÉ > key.asc"
+          }
+        }
+      }
+    },
+    "On the same page of iOS, “Set Up Codes In” can send new 2FA codes to Chjave." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur la même page d’iOS, « Configurer les codes dans » peut envoyer les nouveaux codes 2FA à Chjave."
           }
         }
       }
@@ -1625,6 +1705,16 @@
         }
       }
     },
+    "Read the sites" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire les sites"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "fr" : {
@@ -1707,6 +1797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remplacer"
+          }
+        }
+      }
+    },
+    "Replace the 2FA code of %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le code 2FA de %@ ?"
           }
         }
       }
@@ -1927,6 +2027,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisation"
+          }
+        }
+      }
+    },
+    "The Git history keeps the old one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’historique Git garde l’ancien."
+          }
+        }
+      }
+    },
+    "This is not a 2FA setup" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas un code 2FA"
+          }
+        }
+      }
+    },
+    "To offer the right entry above the keyboard, Chjave reads the site of each one. Once, on this iPhone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour proposer la bonne entrée au-dessus du clavier, Chjave lit le site de chacune. Une seule fois, sur cet iPhone."
           }
         }
       }
@@ -2230,6 +2360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tape ce code sur le site, puis enregistre l’entrée."
+          }
+        }
+      }
+    },
+    "Type this code on the site to finish." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tape ce code sur le site pour terminer."
           }
         }
       }
@@ -2946,16 +3086,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien trouvé"
-          }
-        }
-      }
-    },
-    "Nothing says which site %@ is for. Make sure that %@ is the right one." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien ne dit pour quel site est %1$@. Vérifie que %2$@ est le bon."
           }
         }
       }

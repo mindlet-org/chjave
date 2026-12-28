@@ -10,9 +10,16 @@ follow [Semantic Versioning](https://semver.org).
 
 - **`⌥↵` copies the username in the quick search**, beside `↵` for the password and `⌘↵` for
   the 2FA code, and on an entry of the menu bar.
+- **On the iPhone, Chjave is among the apps of "Set Up Codes In"**: a link or a QR code that
+  sets up a 2FA code opens it, and it asks which entry the code belongs to.
+- **On the iPhone, the list offers to turn AutoFill on**, once. Turned on in the settings of
+  iOS, Chjave shows a first screen that reads the site of each entry.
+- **An entry without an address, chosen for a site in AutoFill, is remembered for that site**
+  on that iPhone.
 
 ### Fixed
 
+- **iOS learns the entries as soon as AutoFill is turned on**, instead of after the next sync.
 - **`⌘⇧E` makes a space again.** It did nothing unless a dev secret was selected, whose
   `export` line it copies.
 

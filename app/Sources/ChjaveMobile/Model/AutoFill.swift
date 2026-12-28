@@ -13,7 +13,7 @@ enum AutoFill {
     /// The simulator has no identity store (iOS 27.2: its service never
     /// starts) and always says off. The extension works there all the same,
     /// once the sites are learned.
-    private static let isSimulator = {
+    static let isSimulator = {
         #if targetEnvironment(simulator)
         true
         #else
@@ -30,8 +30,25 @@ enum AutoFill {
         if !changed.isEmpty { Preferences.toLearn = toLearn.sorted() }
         guard await isOn() || isSimulator else { return }
         if isOpen, (try? vault.learn(changed: Array(toLearn))) != nil { Preferences.toLearn = [] }
+        await publish(from: vault)
+    }
+
+    /// Gives iOS the entries whose site is known. Decrypts nothing.
+    @concurrent
+    static func publish(from vault: Vault) async {
         guard let identities = try? identities(of: vault) else { return }
         try? await ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities)
+    }
+
+    /// Asks the person to turn Chjave on, without leaving the app. False when
+    /// iOS did not: it does not always ask.
+    static func turnOn() async -> Bool {
+        await ASSettingsHelper.requestToTurnOnCredentialProviderExtension()
+    }
+
+    /// The page of iOS where it is decided.
+    static func openSettings() async {
+        try? await ASSettingsHelper.openCredentialProviderAppSettings()
     }
 
     static func forget() async {
@@ -55,13 +72,5 @@ enum AutoFill {
             code.rank = password.rank
             return [password, code]
         }
-    }
-}
-
-extension [SpaceSync] {
-    /// The entries a sync brought with another content.
-    var changedEntries: [String] {
-        flatMap { $0.report?.received ?? [] }
-            .flatMap { describeChange(commit: $0).path.split(separator: ", ").map(String.init) }
     }
 }

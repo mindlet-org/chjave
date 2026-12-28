@@ -1,5 +1,10 @@
 # Roadmap
 
+The aim: the only password app a person needs on their Mac and iPhone, in place of Apple's
+Passwords. Passwords, 2FA codes and passkeys, filled wherever the system asks for one, in
+files that stay theirs. What is still missing for that is in *AutoFill* and *passkeys*, under
+[iPhone](#iphone); passkeys are the next large piece.
+
 One feature at a time, through every layer: Rust core, bridge, app.
 The mockups in `design/chjave.figcraft` are the reference for each screen.
 
@@ -186,7 +191,9 @@ the core must stay lean there.
 - [ ] (Written, to verify on a device.) Passwords suggested above the keyboard in Safari
       and apps. In `pass` the username and address are inside the encrypted file: the app
       learns the site of each entry, and gives iOS the names and the sites, never the
-      passwords nor the usernames (`ASCredentialIdentityStore`), after every sync
+      passwords nor the usernames (`ASCredentialIdentityStore`), after every sync, as soon
+      as Chjave is turned on in the settings of iOS, and each time its list opens
+- [x] An entry without an address, chosen once for a site, is remembered for that site
 - [x] The full list from the keyboard, with search, when no suggestion fits
 - [ ] (Written, to verify on a device.) 2FA codes filled in the code field (iOS 18)
 - [ ] Any field: "AutoFill › Chjave" inserts a username, an address, a note (iOS 18)
@@ -197,10 +204,14 @@ the core must stay lean there.
       (iOS 26.2)
 - [ ] Codes received by SMS or email, offered with the person's consent (iOS 27)
 - [x] In the app, a button that turns Chjave on as an AutoFill app (iOS 18), and an
-      explanation when it is off
+      explanation when it is off; the list of entries offers it once
+- [x] "Set Up Codes In", in the settings of iOS: a link or a QR code that sets up a 2FA
+      code opens Chjave, which adds it to an entry
+- [ ] The same choice on the Mac
 
 ### Phase 4: passkeys
 
+The next large piece: without passkeys, Chjave cannot stand in for Apple's Passwords.
 Possible since iOS 17 for an app like Chjave: iOS asks the extension to create the
 passkey and later to sign with it. Chjave keeps the private key, so it is in the `pass`
 store, encrypted like a password, synced by Git, readable by any Mac of the person.
