@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-const pages = ['', '/brand'];
+const pages = ['', '/brand', '/privacy'];
 
 export const GET: APIRoute = ({ site }) => {
   const link = (lang: string, path: string) => new URL((lang === 'fr' ? '/fr' : '') + path || '/', site).href;

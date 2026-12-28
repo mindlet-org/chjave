@@ -139,7 +139,7 @@ export const en = {
   footer: {
     word: 'Chjave is the Corsican word for key.',
     replay: 'Turn the key again',
-    links: { docs: 'Documentation', security: 'Report a weakness', changelog: 'Changelog', contribute: 'Contribute', brand: 'Brand' },
+    links: { docs: 'Documentation', security: 'Report a weakness', changelog: 'Changelog', contribute: 'Contribute', brand: 'Brand', privacy: 'Privacy and legal notice' },
     by: 'Made by Mindlet',
     credit: 'pass is the work of Jason A. Donenfeld.',
   },
@@ -163,6 +163,41 @@ export const en = {
     again: 'Play again',
     back: 'Back to the site',
     rights: 'The name Chjave and its logo are not covered by the GPL: a modified version goes by another name.',
+  },
+  privacy: {
+    meta: { title: 'Chjave: privacy', description: 'What the Chjave apps and this website do with your data. No account, no analytics, no advertising.' },
+    title: 'Chjave collects nothing',
+    text: 'No account, no analytics, no advertising. Your passwords go from your devices to the Git repository you chose, and Mindlet never receives them.',
+    date: 'Last updated on 27 December 2026.',
+    parts: [
+      { title: 'On your devices', text: [
+        'Each entry is a file encrypted for your key. Its name can be read, its content cannot.',
+        'On the iPhone, your private key stays under its passphrase in the keychain of that iPhone, and never moves to another device. On the Mac, GnuPG keeps it, and Chjave never reads it.',
+        'Chjave remembers the site of your entries, to find them without decrypting. For AutoFill, iOS is told the names of the entries and their sites, never a password or a username.',
+        'The camera reads the QR code of a two-factor setup, and keeps no picture. Face ID and Touch ID belong to the system: Chjave only learns whether they recognised you.',
+      ] },
+      { title: 'What leaves them', text: [
+        'The repository you chose, on GitHub or anywhere else, receives your encrypted files, the names of your entries, and the name and email address of your key, which sign each change. What its host does with them is written in its own policy.',
+        'The Mac app asks GitHub whether a new version is out. GitHub sees your IP address. You can turn this off in Settings, About.',
+        'The assistant of the Mac app is off until you save an API key of Anthropic. It then sends Anthropic the sentence you type and, as you decide, the names of your folders or of your entries. It never sends a password, a code, a note or a file.',
+        'If you connect your own assistant with “chjave mcp”, it can read names, usernames and addresses, and notes when it asks for them. It is never given a password or a code.',
+      ] },
+      { title: 'What Apple gives us', text: [
+        'If you agreed to share crash data with developers in the settings of your device, Apple may pass us crash reports that do not say who you are. If you test Chjave with TestFlight, Apple also passes us what you send as feedback. We only use them to fix the app.',
+      ] },
+      { title: 'This website', text: [
+        'It has no cookie, no form and no analytics. Cloudflare hosts it, and handles technical data such as your IP address to show the pages and protect them, which is our legitimate interest. It may do so in the United States, under the EU–US Data Privacy Framework.',
+        'Your browser remembers whether you turned the sound off and whether you saw the intro. This never leaves your browser.',
+      ] },
+      { title: 'Your rights', text: [
+        'To erase everything, remove the app and delete your repository: we hold no copy.',
+        'If you write to us, we keep your message for as long as we need to answer and follow up. You can ask to see it, correct it or erase it at hello@mindlet.org. If our answer does not satisfy you, you can turn to the French authority, the CNIL, at www.cnil.fr.',
+      ] },
+      { title: 'Who is behind it', text: [
+        'Chjave and chjave.app are published by Mindlet, a French simplified joint-stock company (SAS) with a capital of €500, registered in Bastia under number 943 845 743. Address: Lotissement Rumana, entrée lot 1, U Cateraghju, 20270 Aléria, France. Phone: +33 6 98 19 09 18. Email: hello@mindlet.org. Publication director: Mehdi Ghoulam, president.',
+        'Host of the website: Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, United States. Phone: +1 650 319 8930.',
+      ] },
+    ],
   },
   notFound: { title: 'No key opens this page', text: 'It does not exist, or it has moved.', back: 'Back to the home page' },
 };
