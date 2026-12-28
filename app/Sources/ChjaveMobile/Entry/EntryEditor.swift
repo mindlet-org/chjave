@@ -54,6 +54,7 @@ struct EntryEditor: View {
                     EditBox(label: "Username", isFocused: focus == .username) {
                         TextField("Email or login", text: $draft.fields.username)
                             .keyboardType(.emailAddress)
+                            .textContentType(Self.leftAlone)
                             .focused($focus, equals: .username)
                             .submitLabel(.next)
                             .onSubmit { focus = .password }
@@ -147,6 +148,11 @@ struct EntryEditor: View {
 
     // MARK: Parts
 
+    /// A username beside a password is a sign-in for iOS: once the form closes,
+    /// saved or not, it offers to keep the password in Apple Passwords. Both
+    /// said to be codes, it does not. One of them alone is not enough.
+    private static let leftAlone = UITextContentType.oneTimeCode
+
     /// The folder, chosen among those of the store, and the name, typed.
     private var place: some View {
         HStack(alignment: .bottom, spacing: 10) {
@@ -206,6 +212,7 @@ struct EntryEditor: View {
                     }
                     .font(.mono(16, weight: .regular, relativeTo: .body))
                     .focused($focus, equals: .password)
+                    .textContentType(Self.leftAlone)
                     .privacySensitive()
                     IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
                         isRevealed.toggle()

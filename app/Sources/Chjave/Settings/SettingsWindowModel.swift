@@ -224,6 +224,12 @@ final class SettingsWindowModel {
         show(Bundle.main.url(forResource: "Sparkle", withExtension: "txt"))
     }
 
+    /// The licences of the libraries inside the core and the command, listed
+    /// by scripts/licences.py at each build.
+    func openLibrariesLicences() {
+        show(Bundle.main.url(forResource: "Libraries", withExtension: "txt"))
+    }
+
     /// Opens a text file of the app in TextEdit: `LICENSE` has no extension,
     /// so the Mac would not know which app reads it.
     private func show(_ file: URL?) {

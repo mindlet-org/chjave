@@ -637,6 +637,9 @@ private struct AboutSection: View {
         SettingRow(title: .settingsAboutUpdater, detail: Text(.settingsAboutUpdaterDetail)) {
             ActionButton(title: .settingsAboutLicence, kind: .ghost, size: .small) { model.openUpdaterLicence() }
         }
+        SettingRow(title: .settingsAboutLibraries, detail: Text(.settingsAboutLibrariesDetail)) {
+            ActionButton(title: .settingsAboutLicences, kind: .ghost, size: .small) { model.openLibrariesLicences() }
+        }
         SettingRow(title: .settingsAboutPrivacy, detail: Text(.settingsAboutPrivacyDetail), isLast: true)
     }
 

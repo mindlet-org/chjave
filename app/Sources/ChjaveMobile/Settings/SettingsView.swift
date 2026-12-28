@@ -117,6 +117,13 @@ struct SettingsView: View {
             Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 LabeledContent("Core", value: coreVersion())
+                NavigationLink("Licences") {
+                    LicencesView()
+                }
+                // The App Store asks for it here as well as on the page of the app.
+                if let privacy = URL(string: String(localized: "https://chjave.app/privacy")) {
+                    Link("Privacy", destination: privacy)
+                }
             } footer: {
                 Text(verbatim: "© 2026 SAS Mindlet · GPL-3.0")
             }

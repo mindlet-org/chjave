@@ -10243,6 +10243,57 @@
         }
       }
     },
+    "settings.about.libraries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libraries"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothèques"
+          }
+        }
+      }
+    },
+    "settings.about.librariesDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenSSL, libgit2, rPGP and the others inside Chjave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenSSL, libgit2, rPGP et les autres dans Chjave."
+          }
+        }
+      }
+    },
+    "settings.about.licences": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the licences"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les licences"
+          }
+        }
+      }
+    },
     "settings.about.missing": {
       "extractionState": "manual",
       "localizations": {

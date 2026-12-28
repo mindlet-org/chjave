@@ -6,8 +6,14 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.
+
 ### Added
 
+- **The licences of the libraries inside Chjave**, one by one: Settings › About on the Mac,
+  Settings › Licences on the iPhone.
 - **On the iPhone, the start of the repository's address is a menu**: GitHub, GitLab,
   Codeberg, or any other address. A full address pasted there chooses its host.
 - **Erasing the vault from the iPhone can keep its access to the repositories**, address and
@@ -28,6 +34,8 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- **On the iPhone, saving an entry, or giving up a change, no longer makes iOS offer to keep
+  its password in Apple Passwords.**
 - **On the iPhone, the question before erasing the vault or leaving a space** opens from the
   button that asks it.
 
