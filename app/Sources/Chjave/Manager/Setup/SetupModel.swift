@@ -45,9 +45,22 @@ final class SetupModel {
         var id: String { key.fingerprint }
     }
 
+    /// A slow step, for as long as it runs.
+    enum Activity: Equatable {
+        case cloning(address: String)
+        case preparingStore
+        case creatingKey
+        case importing(file: String)
+        case exporting
+        case removingLock
+    }
+
     /// Nil until the machine was looked at once.
     private(set) var isNeeded: Bool?
     private(set) var health: Health?
+    /// The old lock that stops GnuPG. Until it is removed no key can be
+    /// read, nor any entry: the window offers nothing else.
+    private(set) var keyringLock: KeyringLock?
     private(set) var step = Step.store
 
     var storeChoice = StoreChoice.found
@@ -65,7 +78,8 @@ final class SetupModel {
     }
 
     private(set) var failure: Failure?
-    private(set) var isWorking = false
+    private(set) var activity: Activity?
+    var isWorking: Bool { activity != nil }
 
     private let services: Services
     private var record = Record()
@@ -147,7 +161,10 @@ final class SetupModel {
         let path = storePath
         let health = await Self.background { inspectHealth(storePath: path) }
         self.health = health
-        let isReady = hasStore && !health.usableKeys.isEmpty
+        keyringLock = health.keysError.flatMap { KeyringLock($0) }
+        // Keys that could not be read are not keys that are missing: that is
+        // no reason to set Chjave up again.
+        let isReady = hasStore && (!health.usableKeys.isEmpty || health.keysError != nil)
         let needed = !(record.isComplete && isReady)
         if needed, isNeeded != true { resume(isReady: isReady) }
         isNeeded = needed
@@ -159,7 +176,13 @@ final class SetupModel {
         failure = nil
         switch step {
         case .store:
-            if storeChoice == .clone { cloneStore() } else { go(to: .key) }
+            if storeChoice == .clone {
+                cloneStore()
+            } else {
+                go(to: .key)
+                // A key may have come since the window was opened.
+                Task { await refresh() }
+            }
         case .key:
             switch keyChoice {
             case .existing(let fingerprint): use(fingerprint)
@@ -186,6 +209,7 @@ final class SetupModel {
 
     /// Moves the choice of the current step up (-1) or down (+1).
     func moveChoice(by offset: Int) {
+        guard !isWorking else { return }
         switch step {
         case .store:
             let choices = storeChoices
@@ -245,12 +269,26 @@ final class SetupModel {
         Task { await services.vault.reload() }
     }
 
+    // MARK: The lock of GnuPG
+
+    /// GnuPG said, during another action, that a lock stops it.
+    func noteLock(in error: any Error) {
+        if let lock = KeyringLock(error) { keyringLock = lock }
+    }
+
+    func removeKeyringLock() {
+        work(.removingLock) {
+            try await Self.background { try freeKeyring() }
+            await self.refresh()
+        }
+    }
+
     // MARK: The store
 
     private func cloneStore() {
         let address = cloneAddress.trimmingCharacters(in: .whitespaces)
         let path = storePath
-        work {
+        work(.cloning(address: address)) {
             _ = try await Self.background { try ChjaveCore.cloneStore(url: address, storePath: path) }
             await self.refresh()
             // A repository that is not a store: say so here rather than offer keys for nothing.
@@ -271,7 +309,7 @@ final class SetupModel {
     private func use(_ fingerprint: String) {
         let path = storePath
         let mustCreate = !hasStore
-        work {
+        work(.preparingStore) {
             if mustCreate {
                 try await Self.background { try createStore(storePath: path, recipients: [fingerprint]) }
                 await self.refresh()
@@ -286,7 +324,7 @@ final class SetupModel {
     private func createKey() {
         let name = keyName.trimmingCharacters(in: .whitespaces)
         let email = keyEmail.trimmingCharacters(in: .whitespaces)
-        work {
+        work(.creatingKey) {
             let key = try await Self.background { try generateKey(name: name, email: email) }
             await self.refresh()
             self.keyChoice = .existing(key.fingerprint)
@@ -304,7 +342,7 @@ final class SetupModel {
     /// Reads a key backup into GnuPG, then selects the key it brought.
     func importBackup(from file: URL) {
         let path = file.path(percentEncoded: false)
-        work {
+        work(.importing(file: file.lastPathComponent)) {
             let keys = try await Self.background { try importKeys(file: path) }
             await self.refresh()
             let brought = Set(keys.map(\.fingerprint))
@@ -322,7 +360,7 @@ final class SetupModel {
     }
 
     func exportKey(to file: URL) {
-        work { try await self.writeBackup(to: file) }
+        work(.exporting) { try await self.writeBackup(to: file) }
     }
 
     /// Asks where to save the backup of the key. Nil when the person gives up.
@@ -371,18 +409,19 @@ final class SetupModel {
 
     // MARK: Plumbing
 
-    /// Runs one slow step, shows that it is running, and keeps its error.
-    private func work(_ step: @escaping @MainActor () async throws -> Void) {
+    /// Runs one slow step, says which one while it runs, and keeps its error.
+    private func work(_ activity: Activity, _ step: @escaping @MainActor () async throws -> Void) {
         guard !isWorking else { return }
-        isWorking = true
+        self.activity = activity
         failure = nil
         Task {
             do {
                 try await step()
             } catch {
-                failure = Failure(error)
+                // A lock has its own screen, which says what to do about it.
+                if let lock = KeyringLock(error) { keyringLock = lock } else { failure = Failure(error) }
             }
-            isWorking = false
+            self.activity = nil
         }
     }
 

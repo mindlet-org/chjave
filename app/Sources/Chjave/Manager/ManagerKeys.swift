@@ -71,6 +71,7 @@ extension ManagerModel {
         switch screen {
         case .loading: false
         case .setup: setup.handle(stroke)
+        case .blocked: handleBlocked(stroke)
         case .locked: handleLocked(stroke)
         case .main:
             switch sheet {
@@ -91,6 +92,12 @@ extension ManagerModel {
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
         }
+    }
+
+    private func handleBlocked(_ stroke: KeyStroke) -> Bool {
+        guard stroke == KeyStroke(key: .enter) else { return false }
+        setup.removeKeyringLock()
+        return true
     }
 
     private func handleLocked(_ stroke: KeyStroke) -> Bool {

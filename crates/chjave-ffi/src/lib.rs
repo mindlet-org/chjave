@@ -23,7 +23,9 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, import, overview, search, share, space};
+use chjave_core::{
+    audit, change, dev, health, import, keyring_lock, overview, search, share, space,
+};
 use zeroize::Zeroizing;
 
 mod files;
@@ -58,6 +60,10 @@ pub enum VaultError {
     NoRecipients,
     #[error("the public key {key} cannot be used to encrypt")]
     RecipientUnusable { key: String },
+    /// A lock nobody holds is in the way of GnuPG: see `free_keyring`.
+    /// `machine` is the name in it, `since` a Unix time.
+    #[error("GnuPG is blocked by a lock of {machine}")]
+    KeyringBlocked { machine: String, since: u64 },
     #[error("GnuPG failed: {message}")]
     Gpg { message: String },
     #[error("no public key was found")]
@@ -128,6 +134,10 @@ impl From<chjave_core::Error> for VaultError {
             Core::KeyLocked { detail } => Self::KeyLocked { detail },
             Core::NoRecipients => Self::NoRecipients,
             Core::RecipientUnusable { key } => Self::RecipientUnusable { key },
+            Core::KeyringBlocked { lock } => Self::KeyringBlocked {
+                machine: lock.machine,
+                since: lock.since,
+            },
             Core::Gpg { message } => Self::Gpg { message },
             Core::NoKeyFound => Self::NoKeyFound,
             Core::LastOwnKey => Self::LastOwnKey,
@@ -809,6 +819,9 @@ pub struct Health {
     pub recipients: Vec<String>,
     /// Every key pair whose private half is on this machine.
     pub secret_keys: Vec<KeyInfo>,
+    /// Why they could not be read: `secret_keys` is then empty, which does
+    /// not say that there is none.
+    pub keys_error: Option<VaultError>,
     /// Those of `secret_keys` that can open the store.
     pub usable_keys: Vec<KeyInfo>,
     pub sync: SyncStatus,
@@ -1651,9 +1664,17 @@ pub fn inspect_health(store_path: Option<String>) -> Health {
         entry_count: health.entry_count as u32,
         recipients: health.recipients,
         secret_keys: health.secret_keys.into_iter().map(KeyInfo::from).collect(),
+        keys_error: health.keys_error.map(VaultError::from),
         usable_keys: health.usable_keys.into_iter().map(KeyInfo::from).collect(),
         sync: health.sync.into(),
     }
+}
+
+/// Removes the locks that `VaultError::KeyringBlocked` is about, unless
+/// GnuPG holds them again by now.
+#[uniffi::export]
+pub fn free_keyring() -> Result<()> {
+    Ok(keyring_lock::remove_left_behind()?)
 }
 
 /// Creates an empty store at `store_path` (the default one if absent),

@@ -6,11 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::error::Error;
 use crate::git::{Repository, SyncStatus};
 use crate::gpg::{Gpg, Key, Strictness};
 use crate::store::Store;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct Health {
     /// Where `gpg` is, if it is installed.
     pub gpg_program: Option<PathBuf>,
@@ -26,6 +27,9 @@ pub struct Health {
     pub recipients: Vec<String>,
     /// Every key pair whose private half is on this machine.
     pub secret_keys: Vec<Key>,
+    /// Why they could not be read. `secret_keys` is then empty, which does
+    /// not say that there is none.
+    pub keys_error: Option<Error>,
     /// Those of `secret_keys` that can open the store, or a folder of it:
     /// someone a folder was shared with has their place in the store too.
     pub usable_keys: Vec<Key>,
@@ -43,7 +47,10 @@ pub fn inspect(store_path: &Path) -> Health {
     if let Some(gpg) = &gpg {
         health.gpg_program = Some(gpg.program().to_path_buf());
         health.gpg_version = gpg.version().ok();
-        health.secret_keys = gpg.secret_keys().unwrap_or_default();
+        match gpg.secret_keys() {
+            Ok(keys) => health.secret_keys = keys,
+            Err(error) => health.keys_error = Some(error),
+        }
     }
 
     let mut readers = Vec::new();

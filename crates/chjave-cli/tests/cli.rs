@@ -864,6 +864,41 @@ fn doctor_and_missing_things_have_their_own_exit_codes() {
 }
 
 #[test]
+fn an_old_lock_is_named_with_what_removes_it() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_github();
+    let folder = sandbox.path("gnupg/public-keys.d");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(sandbox.path("gnupg/common.conf"), "use-keyboxd\n").unwrap();
+    let lock = folder.join("pubring.db.lock");
+    std::fs::write(&lock, "     99999\nold-name.home\n").unwrap();
+    let taken = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let file = std::fs::File::options().write(true).open(&lock).unwrap();
+    file.set_modified(taken).unwrap();
+
+    // Not "the private key is not here", which is what GnuPG would end up saying.
+    let show = sandbox.run(&["show", "mindlet/github"]);
+    assert_eq!(show.code, 4, "{}", show.err);
+    assert!(show.err.contains("blocked by an old lock"), "{}", show.err);
+    assert!(show.err.contains("old-name.home"), "{}", show.err);
+    let fix = "rm ~/gnupg/public-keys.d/pubring.db.lock";
+    assert!(show.err.contains(fix), "{}", show.err);
+
+    let doctor = sandbox.run_fr(&["doctor"]);
+    assert_eq!(doctor.code, 1, "{}", doctor.out);
+    assert!(doctor.out.contains("ancien verrou"), "{}", doctor.out);
+    assert!(doctor.out.contains(fix), "{}", doctor.out);
+    let status = sandbox.run(&["status"]);
+    assert!(status.out.contains("old lock"), "{}", status.out);
+
+    std::fs::remove_file(&lock).unwrap();
+    std::fs::remove_file(sandbox.path("gnupg/common.conf")).unwrap();
+    assert_eq!(sandbox.run(&["show", "mindlet/github"]).code, 0);
+}
+
+#[test]
 fn init_brings_a_store_from_a_remote() {
     let Some(sandbox) = Sandbox::with_store() else {
         return;

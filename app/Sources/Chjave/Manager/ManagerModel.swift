@@ -26,6 +26,8 @@ final class ManagerModel {
         case loading
         /// First launch: no store, no usable key, or never set up.
         case setup
+        /// An old lock stops GnuPG: nothing works until it is removed.
+        case blocked
         case locked
         case main
     }
@@ -184,6 +186,7 @@ final class ManagerModel {
             if let forcedScreen { return forcedScreen }
         #endif
         guard let isNeeded = setup.isNeeded else { return .loading }
+        if setup.keyringLock != nil { return .blocked }
         if isNeeded { return .setup }
         return services.lock.isLocked ? .locked : .main
     }
@@ -246,7 +249,7 @@ final class ManagerModel {
                 newEntry(named: name)
             }
         case .locked: forgetSecrets()
-        case .loading, .setup: detail.show(nil)
+        case .loading, .setup, .blocked: detail.show(nil)
         }
     }
 
@@ -457,7 +460,13 @@ final class ManagerModel {
     }
 
     private func learn(from path: String) async throws -> SecretData {
-        let secret = try await services.read(path)
+        let secret: SecretData
+        do {
+            secret = try await services.read(path)
+        } catch {
+            setup.noteLock(in: error)
+            throw error
+        }
         facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
         return secret
     }

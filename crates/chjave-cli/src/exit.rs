@@ -113,6 +113,7 @@ fn family(error: &Error) -> Exit {
         Error::InvalidName { .. } | Error::InvalidAttachmentName { .. } => Exit::Usage,
         Error::KeyMissing { .. }
         | Error::KeyLocked { .. }
+        | Error::KeyringBlocked { .. }
         | Error::NoRecipients
         | Error::RecipientUnusable { .. }
         | Error::PublicKeyMissing { .. }

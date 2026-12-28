@@ -239,6 +239,57 @@
         }
       }
     },
+    "blocked.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken on %(day)@ by %(machine)@, most often this Mac under another name. The program that held it no longer runs here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posé le %(day)@ par %(machine)@, le plus souvent ce Mac sous un autre nom. Le programme qui le tenait ne tourne plus ici."
+          }
+        }
+      }
+    },
+    "blocked.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the lock"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer le verrou"
+          }
+        }
+      }
+    },
+    "blocked.safe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing it touches neither your keys nor your store."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le retirer ne touche ni à tes clés, ni à ton coffre."
+          }
+        }
+      }
+    },
     "conflict.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -11705,6 +11756,159 @@
         }
       }
     },
+    "setup.activity.cloning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copying your store…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie de ton coffre…"
+          }
+        }
+      }
+    },
+    "setup.activity.cloning.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %(address)@. A long history takes a while."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis %(address)@. Un long historique prend du temps."
+          }
+        }
+      }
+    },
+    "setup.activity.creatingKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating your key…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Création de ta clé…"
+          }
+        }
+      }
+    },
+    "setup.activity.exporting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting your key…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export de ta clé…"
+          }
+        }
+      }
+    },
+    "setup.activity.importing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importing your key…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import de ta clé…"
+          }
+        }
+      }
+    },
+    "setup.activity.importing.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG is reading %(file)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG lit %(file)@."
+          }
+        }
+      }
+    },
+    "setup.activity.passphrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG asks for your passphrase in its own window. Look behind this one if you do not see it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG demande ta phrase de passe dans sa propre fenêtre. Regarde derrière celle-ci si tu ne la vois pas."
+          }
+        }
+      }
+    },
+    "setup.activity.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing your store…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation de ton coffre…"
+          }
+        }
+      }
+    },
+    "setup.activity.removingLock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing the lock…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrait du verrou…"
+          }
+        }
+      }
+    },
     "setup.back": {
       "extractionState": "manual",
       "localizations": {
@@ -12664,6 +12868,23 @@
         }
       }
     },
+    "setup.store.found.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG could not read your keys"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG n’a pas pu lire tes clés"
+          }
+        }
+      }
+    },
     "setup.store.kicker": {
       "extractionState": "manual",
       "localizations": {
@@ -12779,23 +13000,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bienvenue dans Chjave"
-          }
-        }
-      }
-    },
-    "setup.working": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "working…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "en cours…"
           }
         }
       }
@@ -18827,6 +19031,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Git garde chaque fichier pour toujours, et chaque personne qui synchronise le télécharge."
+          }
+        }
+      }
+    },
+    "error.keyringBlocked.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Chjave window: it offers to remove it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre la fenêtre de Chjave : elle propose de le retirer."
+          }
+        }
+      }
+    },
+    "error.keyringBlocked.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG is blocked by an old lock."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG est bloqué par un ancien verrou."
           }
         }
       }

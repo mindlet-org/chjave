@@ -39,6 +39,9 @@ struct Failure: Equatable {
             self.init(label: .errorLabelDecryption, title: .errorKeyMissingTitle, detail: .errorKeyMissingDetail(key: key))
         case .KeyLocked:
             self.init(label: .errorLabelDecryption, title: .errorKeyLockedTitle, detail: .errorKeyLockedDetail)
+        case .KeyringBlocked:
+            self.init(
+                label: .errorLabelDecryption, title: .errorKeyringBlockedTitle, detail: .errorKeyringBlockedDetail)
         case .NoRecipients:
             self.init(label: .errorLabelEncryption, title: .errorNoRecipientsTitle, detail: .errorNoRecipientsDetail)
         case .RecipientUnusable(let key):

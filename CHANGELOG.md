@@ -31,9 +31,17 @@ Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.
   without closing the form behind. What warns of a loss stays in plain sight.
 - **The iPhone app says less.** The sentences under the fields and the titles are gone, those
   that prevent a loss are shorter, and three explanations wait behind an « i ».
+- **The setup shows what it is doing.** While a key is imported or made, or a store copied, a
+  card says what GnuPG is doing and for how long, and the rest of the step steps back.
 
 ### Fixed
 
+- **A GnuPG held by an old lock is no longer taken for a Mac without a key.** A crash, then a
+  Mac that changes name, can leave a lock GnuPG waits for without end. Chjave says so at once,
+  and removes it with one button when the program that held it is gone; in the terminal,
+  `chjave doctor` gives the command.
+- **When GnuPG cannot read the keys, Chjave says it** and shows its answer, instead of starting
+  the setup again.
 - **On the iPhone, saving an entry, or giving up a change, no longer makes iOS offer to keep
   its password in Apple Passwords.**
 - **On the iPhone, the question before erasing the vault or leaving a space** opens from the

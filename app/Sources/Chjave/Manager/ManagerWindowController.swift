@@ -411,7 +411,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 facts["journal"] = model.journal.journal.lines.map { ($0.isPending ? "pending " : "done ") + $0.commit.message }
                 facts["setupStep"] = "\(model.setup.step)"
                 facts["setupFailure"] = model.setup.failure.map { String(localized: $0.title) } ?? ""
-                facts["setupWorking"] = model.setup.isWorking
+                facts["setupActivity"] = model.setup.activity.map { "\($0)" } ?? ""
+                facts["keyringLock"] = model.setup.keyringLock?.machine ?? ""
                 if case .new(let new) = model.sheet {
                     // The path and the recipe only: never the password.
                     facts["new"] = [

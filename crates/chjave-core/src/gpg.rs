@@ -18,6 +18,7 @@ use std::process::{Command, Output, Stdio};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Result};
+use crate::keyring_lock::{self, Access};
 
 /// Where GnuPG usually lives when `PATH` does not say. A Mac app started
 /// from the Finder gets a short `PATH` that leaves Homebrew out.
@@ -205,7 +206,7 @@ impl Gpg {
 
     /// "2.4.7", for diagnostics.
     pub fn version(&self) -> Result<String> {
-        let output = self.command().arg("--version").output()?;
+        let output = Command::new(&self.program).arg("--version").output()?;
         let text = String::from_utf8_lossy(&output.stdout);
         let first = text.lines().next().unwrap_or_default();
         Ok(first.rsplit(' ').next().unwrap_or_default().to_string())
@@ -214,7 +215,7 @@ impl Gpg {
     /// Decrypts an encrypted entry given as bytes: an old version, read from
     /// the history. Wiped from memory when dropped.
     pub fn decrypt(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
-        let mut command = self.command();
+        let mut command = self.command(Access::Read)?;
         command.args([
             "--quiet",
             "--batch",
@@ -238,7 +239,7 @@ impl Gpg {
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
         }
-        let mut command = self.command();
+        let mut command = self.command(Access::Read)?;
         // The same options as `pass`.
         command.args([
             "--quiet",
@@ -265,25 +266,34 @@ impl Gpg {
 
     /// Every public key GnuPG knows, the person's own included.
     pub fn public_keys(&self) -> Result<Vec<Key>> {
-        let output = self
-            .command()
-            .args(["--batch", "--with-colons", "--list-keys"])
-            .output()?;
-        Ok(parse_keys(&String::from_utf8_lossy(&output.stdout)))
+        self.list("--list-keys")
     }
 
     /// The key pairs whose private half is here.
     pub fn secret_keys(&self) -> Result<Vec<Key>> {
+        self.list("--list-secret-keys")
+    }
+
+    /// An empty list means that there is no key: GnuPG failing to read them
+    /// is an error, or someone would be asked for a key they already have.
+    fn list(&self, which: &str) -> Result<Vec<Key>> {
         let output = self
-            .command()
-            .args(["--batch", "--with-colons", "--list-secret-keys"])
+            .command(Access::Read)?
+            .args(["--batch", "--with-colons", "--status-fd", "2", which])
             .output()?;
-        Ok(parse_keys(&String::from_utf8_lossy(&output.stdout)))
+        let keys = parse_keys(&String::from_utf8_lossy(&output.stdout));
+        if keys.is_empty() && !output.status.success() {
+            return Err(Status::read(&output.stderr).into_error());
+        }
+        Ok(keys)
     }
 
     /// True if the private half of `key` (fingerprint, id or email) is here.
     pub fn has_secret_key(&self, key: &str) -> bool {
-        self.command()
+        let Ok(mut command) = self.command(Access::Read) else {
+            return false;
+        };
+        command
             .args(["--batch", "--with-colons", "--list-secret-keys", key])
             .output()
             .is_ok_and(|output| output.status.success())
@@ -292,7 +302,8 @@ impl Gpg {
     /// The public key `key`, if GnuPG knows it.
     pub fn public_key(&self, key: &str) -> Option<Key> {
         let output = self
-            .command()
+            .command(Access::Read)
+            .ok()?
             .args(["--batch", "--with-colons", "--list-keys", key])
             .output()
             .ok()?;
@@ -304,7 +315,7 @@ impl Gpg {
     /// The keys in an exported public key (`.asc` text or binary), read
     /// without adding them to GnuPG.
     pub fn read_keys(&self, data: &[u8]) -> Result<Vec<Key>> {
-        let mut command = self.command();
+        let mut command = self.command(Access::Read)?;
         command.args([
             "--batch",
             "--with-colons",
@@ -322,7 +333,7 @@ impl Gpg {
 
     /// Adds the public keys of `data` to GnuPG. Returns their fingerprints.
     pub fn import_public(&self, data: &[u8]) -> Result<Vec<String>> {
-        let mut command = self.command();
+        let mut command = self.command(Access::Write)?;
         command.args(["--batch", "--status-fd", "2", "--import"]);
         let output = run_with_input(&mut command, data)?;
         let status = Status::read(&output.stderr);
@@ -343,7 +354,7 @@ impl Gpg {
     /// for it. GnuPG may ask for the passphrase of your own key.
     pub fn certify(&self, fingerprint: &str) -> Result<()> {
         let output = self
-            .command()
+            .command(Access::Write)?
             .args(["--batch", "--yes", "--status-fd", "2", "--quick-lsign-key"])
             .arg(fingerprint)
             .output()?;
@@ -363,11 +374,10 @@ impl Gpg {
             .into_iter()
             .map(|key| key.fingerprint)
             .collect();
-        let listed = self
-            .command()
-            .args(["--batch", "--with-colons", "--list-sigs"])
-            .args(fingerprints)
-            .output();
+        let listed = self.command(Access::Read).and_then(|mut command| {
+            let command = command.args(["--batch", "--with-colons", "--list-sigs"]);
+            Ok(command.args(fingerprints).output()?)
+        });
         listed.map_or_else(
             |_| HashMap::new(),
             |output| parse_certified(&String::from_utf8_lossy(&output.stdout), &mine),
@@ -377,7 +387,7 @@ impl Gpg {
     /// Creates a key pair for "name <email>": an Ed25519 key to sign and a
     /// Curve25519 key to encrypt, without expiry. Returns the new key.
     pub fn generate_key(&self, name: &str, email: &str, protection: Protection) -> Result<Key> {
-        let mut command = self.command();
+        let mut command = self.command(Access::Write)?;
         command.args(["--batch", "--status-fd", "2"]);
         if protection == Protection::None {
             command.args(["--pinentry-mode", "loopback", "--passphrase", ""]);
@@ -409,7 +419,7 @@ impl Gpg {
     /// This is the backup that brings a store back on another machine.
     pub fn export_secret_key(&self, fingerprint: &str, file: &Path) -> Result<()> {
         let output = self
-            .command()
+            .command(Access::Read)?
             .args(["--batch", "--yes", "--armor", "--status-fd", "2"])
             .arg("--output")
             .arg(file)
@@ -439,7 +449,7 @@ impl Gpg {
     /// The public key `fingerprint`, as text.
     pub fn public_key_text(&self, fingerprint: &str) -> Result<Vec<u8>> {
         let output = self
-            .command()
+            .command(Access::Read)?
             .args([
                 "--batch",
                 "--armor",
@@ -462,7 +472,7 @@ impl Gpg {
     /// brought whose private half is now here, marked as the person's own.
     pub fn import_keys(&self, file: &Path) -> Result<Vec<Key>> {
         let output = self
-            .command()
+            .command(Access::Write)?
             .args(["--batch", "--status-fd", "2", "--import"])
             .arg(file)
             .output()?;
@@ -486,16 +496,21 @@ impl Gpg {
             .iter()
             .map(|key| format!("{}:6:\n", key.fingerprint))
             .collect();
-        let mut command = self.command();
+        let mut command = self.command(Access::Write)?;
         command.args(["--batch", "--import-ownertrust"]);
         run_with_input(&mut command, trust.as_bytes())?;
         Ok(keys)
     }
 
-    fn command(&self) -> Command {
+    /// Refuses to start GnuPG when a lock nobody holds is in its way: it
+    /// would wait for it, for ever or before giving another reason.
+    fn command(&self, access: Access) -> Result<Command> {
+        if let Some(lock) = keyring_lock::in_the_way(access) {
+            return Err(Error::KeyringBlocked { lock });
+        }
         let mut command = Command::new(&self.program);
         command.stdin(Stdio::null());
-        command
+        Ok(command)
     }
 }
 

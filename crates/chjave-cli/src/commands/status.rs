@@ -193,6 +193,10 @@ fn key_line(ctx: &Ctx, health: &Health) -> Line {
             .text(key.short_id())
             .dim(format!("{DOT}{}", key.name())),
         None if health.gpg_program.is_none() => Line::new().strong(m.gpg_missing()),
+        None if matches!(health.keys_error, Some(Error::KeyringBlocked { .. })) => {
+            Line::new().strong(m.keyring_blocked())
+        }
+        None if health.keys_error.is_some() => Line::new().strong(m.gpg_failed()),
         None => Line::new().strong(m.no_usable_key()),
     }
 }
