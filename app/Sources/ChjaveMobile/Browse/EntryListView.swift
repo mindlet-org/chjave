@@ -33,6 +33,7 @@ struct EntryListView: View {
                     ) { isSettling = true }
                 }
             }
+            if folder == nil, !isSearching { AutoFillOffer() }
             if let folder, !isSearching {
                 SpaceKeysSection(space: folder, question: $question)
             }
@@ -124,7 +125,7 @@ struct EntryListView: View {
             }
         }
         .sheet(isPresented: $isCreating) {
-            EntryEditor(mode: .new(folder: folder ?? ""))
+            EntryEditor(mode: .new(EntryDraft(folder: folder ?? "")))
         }
         .sheet(isPresented: $isSettling) {
             ConflictView()

@@ -127,9 +127,8 @@ export const en = {
   install: {
     title: 'Take the key',
     steps: [
-      { title: 'Install GnuPG and Git', code: 'brew install gnupg git' },
       { title: 'Download Chjave and drag it into Applications', button: 'Download {v}' },
-      { title: 'Open it. It finds your pass store, or creates one with you.' },
+      { title: 'Open it. It finds your pass store, or creates one with you. There is nothing else to install.' },
     ],
     need: 'You need a Mac with Apple silicon and macOS 15 or later.',
     cli: 'Only the terminal, on a Mac or on Linux:',

@@ -19,6 +19,7 @@ use zeroize::Zeroizing;
 
 use crate::error::{Error, Result};
 use crate::keyring_lock::{self, Access};
+use crate::tools;
 
 /// Where GnuPG usually lives when `PATH` does not say. A Mac app started
 /// from the Finder gets a short `PATH` that leaves Homebrew out.
@@ -188,14 +189,15 @@ fn groups_of_four(digits: &str) -> Vec<String> {
 }
 
 impl Gpg {
-    /// Finds `gpg`: `$CHJAVE_GPG`, then `PATH`, then the usual folders.
+    /// Finds `gpg`: `$CHJAVE_GPG`, then `PATH`, then the usual folders, then
+    /// the one the app carries.
     pub fn find() -> Result<Self> {
         if let Some(program) = env::var_os("CHJAVE_GPG") {
             return Ok(Self {
                 program: program.into(),
             });
         }
-        find_program(&["gpg", "gpg2"], USUAL_FOLDERS)
+        tools::find(&["gpg", "gpg2"], USUAL_FOLDERS)
             .map(|program| Self { program })
             .ok_or(Error::GpgMissing)
     }
@@ -206,7 +208,7 @@ impl Gpg {
 
     /// "2.4.7", for diagnostics.
     pub fn version(&self) -> Result<String> {
-        let output = Command::new(&self.program).arg("--version").output()?;
+        let output = tools::command(&self.program).arg("--version").output()?;
         let text = String::from_utf8_lossy(&output.stdout);
         let first = text.lines().next().unwrap_or_default();
         Ok(first.rsplit(' ').next().unwrap_or_default().to_string())
@@ -508,29 +510,10 @@ impl Gpg {
         if let Some(lock) = keyring_lock::in_the_way(access) {
             return Err(Error::KeyringBlocked { lock });
         }
-        let mut command = Command::new(&self.program);
+        let mut command = tools::command(&self.program);
         command.stdin(Stdio::null());
         Ok(command)
     }
-}
-
-/// Looks for a program by name in `PATH`, then in `fallback` folders.
-pub(crate) fn find_program(names: &[&str], fallback: &[&str]) -> Option<PathBuf> {
-    let from_path = env::var_os("PATH")
-        .map(|path| env::split_paths(&path).collect::<Vec<_>>())
-        .unwrap_or_default();
-    let folders = from_path
-        .into_iter()
-        .chain(fallback.iter().map(PathBuf::from));
-    for folder in folders {
-        for name in names {
-            let candidate = folder.join(name);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
 }
 
 /// Runs a command, feeding `input` to it, and waits for it to end.

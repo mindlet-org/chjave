@@ -6,13 +6,17 @@
 //! still works with an address made by hand, on any Git server.
 
 use std::env;
-use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::io::{BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
 
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
-use crate::gpg::find_program;
+use crate::tools;
 
 const USUAL_FOLDERS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
@@ -39,6 +43,15 @@ pub struct Invitation {
     pub is_space: bool,
 }
 
+/// Signing in to GitHub, under way: the person types `code` on the page at
+/// `address`, in their browser. `gh` waits for them, and keeps the session.
+#[derive(Debug)]
+pub struct SignIn {
+    pub code: String,
+    pub address: String,
+    program: Mutex<Child>,
+}
+
 /// Someone who can reach a repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
@@ -48,14 +61,56 @@ pub struct Member {
 }
 
 impl GitHub {
-    /// Finds `gh`: `$CHJAVE_GH`, then `PATH`, then the usual folders.
+    /// Finds `gh`: `$CHJAVE_GH`, then `PATH`, then the usual folders, then
+    /// the one the app carries.
     pub fn find() -> Option<Self> {
         if let Some(program) = env::var_os("CHJAVE_GH") {
             return Some(Self {
                 program: program.into(),
             });
         }
-        find_program(&["gh"], USUAL_FOLDERS).map(|program| Self { program })
+        tools::find(&["gh"], USUAL_FOLDERS).map(|program| Self { program })
+    }
+
+    /// Starts signing in, for the person to end in their browser.
+    pub fn sign_in(&self) -> Result<SignIn> {
+        let mut program = self
+            .command(&[
+                "auth",
+                "login",
+                "--hostname",
+                "github.com",
+                "--git-protocol",
+                "https",
+                "--skip-ssh-key",
+                "--web",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut said = String::new();
+        if let Some(answer) = program.stderr.take() {
+            let mut answer = BufReader::new(answer);
+            // It says the code, then the address, then waits in silence.
+            while answer.read_line(&mut said)? > 0 {
+                if let (Some(code), Some(address)) = (code_in(&said), address_in(&said)) {
+                    // What it says at the end has to go somewhere.
+                    thread::spawn(move || answer.read_to_end(&mut Vec::new()));
+                    return Ok(SignIn {
+                        code,
+                        address,
+                        program: Mutex::new(program),
+                    });
+                }
+            }
+        }
+        let status = program.wait()?;
+        read(&Output {
+            status,
+            stdout: Vec::new(),
+            stderr: said.clone().into_bytes(),
+        })?;
+        Err(Error::GitHub { message: said })
     }
 
     /// The login `gh` is signed in with. None when it is not.
@@ -207,16 +262,74 @@ impl GitHub {
     }
 
     fn run(&self, arguments: &[&str]) -> Result<String> {
-        let output = Command::new(&self.program)
+        read(&self.command(arguments).output()?)
+    }
+
+    fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new(&self.program);
+        command
             .args(arguments)
             .stdin(Stdio::null())
             // Never stop to ask, never open a browser, no colours.
             .env("GH_PROMPT_DISABLED", "1")
             .env("GH_NO_UPDATE_NOTIFIER", "1")
-            .env("NO_COLOR", "1")
-            .output()?;
-        read(&output)
+            .env("NO_COLOR", "1");
+        command
     }
+}
+
+impl SignIn {
+    /// Waits for the person. False when they refused, took too long, or
+    /// when it was cancelled.
+    pub fn wait(&self) -> Result<bool> {
+        loop {
+            if let Some(status) = self.program().try_wait()? {
+                return Ok(status.success());
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+    }
+
+    /// Stops waiting. Nothing is kept: there is no session yet.
+    pub fn cancel(&self) {
+        let _ = self.program().kill();
+    }
+
+    fn program(&self) -> std::sync::MutexGuard<'_, Child> {
+        self.program.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A person who closes the window does not leave a program behind.
+impl Drop for SignIn {
+    fn drop(&mut self) {
+        self.cancel();
+        let _ = self.program().wait();
+    }
+}
+
+/// The code to type: "ABCD-1234", four capitals or digits, twice.
+fn code_in(text: &str) -> Option<String> {
+    let is_half = |half: &str| {
+        half.len() == 4
+            && half
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+    };
+    text.split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '-')
+        .find(|word| {
+            word.split_once('-')
+                .is_some_and(|(first, last)| is_half(first) && is_half(last))
+        })
+        .map(str::to_string)
+}
+
+/// The page where the code is typed. It is opened as it is: on GitHub, and
+/// nowhere else.
+fn address_in(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .find(|word| word.starts_with("https://github.com/"))
+        .map(str::to_string)
 }
 
 /// How Git signs in to `url`, when it is on GitHub over HTTPS and `gh` is
@@ -231,6 +344,15 @@ pub(crate) fn sign_in_for(url: &str) -> Option<(&'static str, String)> {
         "credential.https://github.com.helper",
         github.credential_helper(),
     ))
+}
+
+/// Whether `helper`, the value `credential_helper` gave once, starts a
+/// program that is not there any more.
+pub(crate) fn is_gone(helper: &str) -> bool {
+    helper
+        .strip_prefix("!'")
+        .and_then(|rest| rest.strip_suffix("' auth git-credential"))
+        .is_some_and(|program| !Path::new(program).exists())
 }
 
 /// "owner/name" when `url` is the address of a repository on GitHub.
@@ -358,6 +480,39 @@ mod tests {
         ] {
             assert_eq!(repository_of(url), None, "{url}");
         }
+    }
+
+    #[test]
+    fn reads_the_code_of_a_sign_in() {
+        // The words of gh changed with its versions.
+        let page = "Open this URL to continue in your web browser: https://github.com/login/device";
+        for said in [
+            "! First copy your one-time code: 0A1B-2C3D",
+            "! One-time code (0A1B-2C3D) copied to clipboard",
+        ] {
+            assert_eq!(code_in(said).as_deref(), Some("0A1B-2C3D"), "{said}");
+            assert_eq!(address_in(said), None);
+        }
+        assert_eq!(code_in(page), None);
+        assert_eq!(
+            address_in(page).as_deref(),
+            Some("https://github.com/login/device")
+        );
+        assert_eq!(address_in("https://github.com.evil.example/login"), None);
+    }
+
+    #[test]
+    fn knows_a_helper_that_is_gone() {
+        let helper = |program: &str| {
+            GitHub {
+                program: program.into(),
+            }
+            .credential_helper()
+        };
+        assert!(is_gone(&helper("/gone/Chjave.app/gh")));
+        assert!(!is_gone(&helper("/bin/sh")));
+        // One the person chose is theirs.
+        assert!(!is_gone("osxkeychain"));
     }
 
     #[test]

@@ -17,6 +17,7 @@ struct SetupView: View {
                         VStack(alignment: .leading, spacing: 28) {
                             head
                             VStack(alignment: .leading, spacing: 12) {
+                                if model.isPassing { PassingBanner() }
                                 VStack(alignment: .leading, spacing: 12) {
                                     switch model.step {
                                     case .store: StoreStep(model: model)
@@ -131,6 +132,16 @@ struct SetupView: View {
         case .backup: .setupContinue
         case .mac: .setupMacFinish(shortcut: model.hotKey.current.label)
         }
+    }
+}
+
+/// The app was opened from its disk image, and would be gone with it.
+private struct PassingBanner: View {
+    var body: some View {
+        Banner(
+            text: Text(.settingsToolsPassingTitle).fontWeight(.semibold) + Text(verbatim: " ")
+                + Text(.settingsToolsPassingDetail),
+            kind: .warning)
     }
 }
 
@@ -321,6 +332,7 @@ private struct StoreStep: View {
         } else {
             OptionCard(
                 isOn: model.storeChoice == .create, title: String(localized: .setupStoreCreate),
+                text: .setupStoreCreateText,
                 pick: { model.storeChoice = .create })
             OptionCard(
                 isOn: model.storeChoice == .clone, title: String(localized: .setupStoreClone),
@@ -407,8 +419,11 @@ private struct KeyStep: View {
             isOn: model.keyChoice == .importBackup, title: String(localized: .setupKeyImport), text: .setupKeyImportText,
             pick: { model.keyChoice = .importBackup }
         )
-        // The name takes the keyboard as soon as "create" is chosen, one turn later: its field is not there yet.
-        .task(id: model.keyChoice) { focus = model.keyChoice == .create ? .name : nil }
+        // What is left to type takes the keyboard as soon as "create" is chosen, one turn later: the fields are not
+        // there yet.
+        .task(id: model.keyChoice) {
+            focus = model.keyChoice != .create ? nil : model.keyName.isEmpty ? .name : .email
+        }
         // Without it, a list with no key would say that there is none.
         if let error = model.health?.keysError, model.failure == nil { Banner(Failure(error)) }
     }

@@ -59,7 +59,7 @@ struct FillView: View {
     private func question(about path: String) -> LocalizedStringKey {
         switch (model.page, model.asker) {
         case (.site, let host?):
-            "Nothing says which site \(path) is for. Make sure that \(host) is the right one."
+            "Nothing says which site \(path) is for. Make sure that \(host) is the right one: Chjave will offer it there from now on."
         case (_, let name?):
             "\(name) names no site. Make sure that \(path) is for it."
         default:
@@ -73,7 +73,7 @@ struct FillView: View {
 }
 
 /// Nothing to fill, and why.
-private struct Refusal: View {
+struct Refusal: View {
     let title: LocalizedStringKey
     let text: LocalizedStringKey
 
@@ -265,7 +265,7 @@ private struct OneEntryView: View {
 }
 
 /// The passphrase of the key, when Face ID is off or did not work.
-private struct PassphraseSheet: View {
+struct PassphraseSheet: View {
     let model: FillModel
     @State private var passphrase = ""
     @State private var opening = Work()

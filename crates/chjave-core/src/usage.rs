@@ -31,6 +31,9 @@ use crate::store::Entry;
 /// After this many days without use, an entry counts half as much.
 const HALF_LIFE_DAYS: f64 = 30.0;
 
+/// One password on more sites than this is a habit to lose, not to help.
+const MAX_CHOSEN_SITES: usize = 8;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     /// How many times the entry was copied or opened.
@@ -53,6 +56,9 @@ pub struct Record {
     /// unknown until decrypted once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
+    /// The sites the person said it is for, when the entry itself names none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chosen_sites: Vec<String>,
     /// Pinned by the person: shown before the others.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub favorite: bool,
@@ -135,7 +141,26 @@ impl Usage {
         record.env = secret.env().map(str::to_string);
         record.expires = secret.expires().map(str::to_string);
         let site = secret.url.as_deref().and_then(overview::site);
+        // The entry speaks for itself now.
+        if site.is_some() {
+            record.chosen_sites.clear();
+        }
         record.site = Some(site.unwrap_or_default());
+    }
+
+    /// Notes that the person filled `path` on `address`, a site the entry
+    /// does not name. The oldest goes when there are too many.
+    pub fn choose_site(&mut self, path: &str, address: String) {
+        let sites = &mut self
+            .records
+            .entry(path.to_string())
+            .or_default()
+            .chosen_sites;
+        sites.retain(|site| *site != address);
+        sites.push(address);
+        if sites.len() > MAX_CHOSEN_SITES {
+            sites.remove(0);
+        }
     }
 
     pub fn is_favorite(&self, path: &str) -> bool {
@@ -406,6 +431,27 @@ mod tests {
         // An address removed from the entry is forgotten here too.
         usage.learn("perso/github", &Secret::parse("hunter2"));
         assert_eq!(site(&usage).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn a_site_the_person_chose_lasts_until_the_entry_names_one() {
+        let mut usage = Usage::default();
+        for address in ["a.example", "b.example", "a.example"] {
+            usage.choose_site("perso/directory", address.into());
+        }
+        let chosen = |usage: &Usage| {
+            usage
+                .record("perso/directory")
+                .unwrap()
+                .chosen_sites
+                .clone()
+        };
+        assert_eq!(chosen(&usage), ["b.example", "a.example"]);
+
+        usage.learn("perso/directory", &Secret::parse("hunter2"));
+        assert_eq!(chosen(&usage), ["b.example", "a.example"]);
+        usage.learn("perso/directory", &Secret::parse("hunter2\nurl: c.example"));
+        assert!(chosen(&usage).is_empty());
     }
 
     #[test]

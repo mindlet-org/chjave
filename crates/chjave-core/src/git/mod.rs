@@ -212,6 +212,12 @@ impl Repository {
         dispatch!(self.configure(name, value))
     }
 
+    /// Whether changes can be signed: Git was told who the person is, or
+    /// their key says it.
+    pub fn knows_signer(&self) -> bool {
+        dispatch!(self.knows_signer())
+    }
+
     /// Receives what the remote has, then sends what it lacks.
     pub fn sync(&self) -> Result<SyncReport> {
         dispatch!(self.sync())

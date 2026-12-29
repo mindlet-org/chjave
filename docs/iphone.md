@@ -2,8 +2,8 @@
 
 The same store as on the Mac, opened with Face ID.
 
-It is not on the App Store yet: you build it with Xcode. It has been tested in the iPhone
-simulator, not on a physical iPhone so far.
+It is not on the App Store yet: you build it with Xcode. It is tested in the iPhone
+simulator, and used on an iPhone 15 Pro.
 
 ## What it does
 
@@ -11,7 +11,7 @@ simulator, not on a physical iPhone so far.
 | --- | --- |
 | **Entries** | Search by letters, most used first; folders and shared spaces. Copy, reveal, open the site, see the 2FA code. |
 | **Changes** | Create, edit, rename and delete, with the password generator. Offline too: a change is sent when the network is back. |
-| **2FA codes** | Scan the QR code with the camera, read it from a picture, or paste the secret key. |
+| **2FA codes** | Scan the QR code with the camera, read it from a picture, or paste the secret key. A setup link on a site can open Chjave too. |
 | **History** | Every version of an entry, and a way back. |
 | **Conflicts** | When two devices changed the same entry, choose field by field. |
 | **Spaces** | Join a shared folder, check the key of someone who asks to read it. |
@@ -58,6 +58,16 @@ again.
 
 ## AutoFill
 
-In Chjave, *Settings* leads to the page of iOS where Chjave is turned on. An entry is offered
-on its own site: the one of its `url:` line, or its name when it is an address, such as
-`home/example.com`.
+The list of entries offers to turn it on, once; *Settings* always leads to the page of iOS
+where Chjave is turned on. There, the first screen of Chjave reads the site of each entry, so
+that iOS can offer the right one above the keyboard.
+
+An entry is offered on its own site: the one of its `url:` line, or its name when it is an
+address, such as `home/example.com`. For an entry that names no site, choose it once from
+*Passwords* above the keyboard and confirm: this iPhone then remembers it for that site.
+
+To be offered one app only, turn off *Passwords* on the same page of iOS.
+
+**Set Up Codes In**, lower on that page, chooses the app that opens when a site shows a link
+or a QR code to set up a 2FA code. Choose Chjave: it shows the code and asks which entry it
+belongs to.

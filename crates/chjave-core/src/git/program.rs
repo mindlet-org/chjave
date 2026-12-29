@@ -11,7 +11,7 @@ use super::{
 use crate::change::{UNSHARE, passwords_to_change};
 use crate::error::{Error, Result};
 use crate::github;
-use crate::gpg::find_program;
+use crate::tools;
 
 const USUAL_FOLDERS: &[&str] = &["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"];
 
@@ -25,7 +25,7 @@ pub struct Program {
 impl Program {
     /// The repository at `root`. Fails if Git is not installed.
     pub(super) fn at(root: impl Into<PathBuf>) -> Result<Self> {
-        let program = find_program(&["git"], USUAL_FOLDERS).ok_or(Error::GitMissing)?;
+        let program = tools::find(&["git"], USUAL_FOLDERS).ok_or(Error::GitMissing)?;
         Ok(Self {
             root: root.into(),
             program,
@@ -39,7 +39,7 @@ impl Program {
         if let Some(parent) = repository.root.parent() {
             fs::create_dir_all(parent)?;
         }
-        let mut command = Command::new(&repository.program);
+        let mut command = tools::command(&repository.program);
         repository.prepare(&mut command);
         // "--" ends the options: an address can never be read as one.
         command.args(["clone", "--quiet"]);
@@ -86,7 +86,7 @@ impl Program {
 
     /// "2.47.1", for diagnostics.
     pub fn version(&self) -> Result<String> {
-        let output = Command::new(&self.program).arg("--version").output()?;
+        let output = tools::command(&self.program).arg("--version").output()?;
         Ok(parse_version(&String::from_utf8_lossy(&output.stdout)))
     }
 
@@ -198,6 +198,37 @@ impl Program {
         Ok(())
     }
 
+    /// Whether Git was told who the person is: here, or for all their
+    /// repositories.
+    pub fn knows_signer(&self) -> bool {
+        self.setting("user.email").is_some()
+    }
+
+    /// The value of a setting, wherever it is written.
+    fn setting(&self, name: &str) -> Option<String> {
+        let output = self.run(&["config", "--get", name]).ok()?;
+        let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        (output.status.success() && !value.is_empty()).then_some(value)
+    }
+
+    /// Says again where `gh` is, when the one that signs in to GitHub is
+    /// gone: Chjave was moved, or `gh` was installed another way since.
+    fn renew_sign_in(&self) -> Result<()> {
+        let Some(url) = self.setting("remote.origin.url") else {
+            return Ok(());
+        };
+        let Some((setting, value)) = github::sign_in_for(&url) else {
+            return Ok(());
+        };
+        let is_gone = self
+            .setting(setting)
+            .is_some_and(|known| known != value && github::is_gone(&known));
+        if is_gone {
+            self.configure(setting, &value)?;
+        }
+        Ok(())
+    }
+
     fn commit_staged(&self, message: &str) -> Result<()> {
         // Nothing staged: nothing to commit, and that is fine.
         let unchanged = self
@@ -220,6 +251,7 @@ impl Program {
         }
         let upstream = self.upstream()?.ok_or(Error::NoRemote)?;
 
+        self.renew_sign_in()?;
         check_network(self.run(&["fetch", "--quiet"])?)?;
         let received = self.log_range(&format!("HEAD..{upstream}"))?;
         if !received.is_empty() {
@@ -505,9 +537,8 @@ impl Program {
         if !self.exists() {
             return None;
         }
-        let output = self.run(&["config", "--get", "remote.origin.url"]).ok()?;
-        let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        (output.status.success() && !url.is_empty()).then(|| without_credentials(&url))
+        self.setting("remote.origin.url")
+            .map(|url| without_credentials(&url))
     }
 
     fn run(&self, arguments: &[&str]) -> Result<Output> {
@@ -515,7 +546,7 @@ impl Program {
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(&self.program);
+        let mut command = tools::command(&self.program);
         command.arg("-C").arg(&self.root);
         // Names as they are: Git would write "caf\303\251" for "café".
         command.args(["-c", "core.quotePath=false"]);

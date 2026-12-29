@@ -338,7 +338,8 @@ fn shortened(offers: Vec<offer::Offer>) -> Vec<Offer> {
 
 /// Whether what the entry says of its site allows this page.
 fn check(address: Option<&Address>, page: &Page, without_address: bool) -> Result<(), Refusal> {
-    offer::check(address, page, without_address).map_err(|refusal| match refusal {
+    // The browser remembers no site for an entry that names none.
+    offer::check(address, None, page, without_address).map_err(|refusal| match refusal {
         offer::Refusal::OtherSite(address) => Refusal {
             problem: Problem::OtherSite,
             address: Some(address),

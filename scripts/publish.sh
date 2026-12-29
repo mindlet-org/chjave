@@ -95,7 +95,7 @@ PAGE="$DIST/release-$VERSION.md"
     printf '2. Drag Chjave into Applications.\n\n'
     printf 'Signed with the Developer ID of Mindlet and notarized by Apple. '
     printf 'Chjave 0.2.0 and later update themselves: Settings › About.\n\n'
-    printf '**Requirements:** a Mac with Apple silicon, macOS 15 or later, and GnuPG and Git (`brew install gnupg git`).\n'
+    printf '**Requirements:** a Mac with Apple silicon and macOS 15 or later. Nothing else to install.\n'
 } >"$PAGE"
 
 echo

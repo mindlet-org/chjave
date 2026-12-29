@@ -4,6 +4,8 @@
 #
 #   scripts/phone-tests.sh                   in two simulators at once, English and French
 #   scripts/phone-tests.sh <en|fr>           in one simulator
+#   scripts/phone-tests.sh --autofill [en|fr]  AutoFill alone: the real app, the settings of
+#                                            iOS, then Safari
 #   scripts/phone-tests.sh <en|fr> <iPhone>  on an iPhone, unlocked, on the same Wi-Fi.
 #                                            Its identifier: xcrun devicectl list devices
 #
@@ -16,6 +18,16 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Its own folder: the copy the other tests drive has the same name, "Chjave.app".
+REAL="$ROOT/app/build-autofill"
+ONLY=testTheVaultFromTheFirstLaunch
+SUFFIX=
+if [ "${1:-}" = --autofill ]; then
+    ONLY=testAutoFill
+    export BENCH_ACCOUNTS=1
+    SUFFIX=-autofill
+    shift
+fi
 IPHONE="${2:-}"
 OUT="$ROOT/dist/app-store"
 # In /tmp: the socket of gpg-agent refuses a long path, as $TMPDIR has.
@@ -31,7 +43,7 @@ xcodebuild_tests() {
 run() (
     LANGUAGE="$1"
     BENCH="$WORK/$LANGUAGE"
-    LOG="$OUT/$LANGUAGE.log"
+    LOG="$OUT/$LANGUAGE$SUFFIX.log"
     if [ -n "$IPHONE" ]; then
         HOST="$(scutil --get LocalHostName).local"
         DESTINATION="platform=iOS,id=$IPHONE"
@@ -42,7 +54,17 @@ run() (
         xcrun simctl list devices available | grep -q "    $DEVICE (" ||
             xcrun simctl create "$DEVICE" "iPhone 18 Pro" >/dev/null 2>&1
         DESTINATION="platform=iOS Simulator,name=$DEVICE"
-        PICTURES="$OUT/$LANGUAGE"
+        # The settings of iOS, Safari and the sheet of AutoFill follow the language of the device.
+        UDID="$(xcrun simctl list devices available | sed -n "s/^    $DEVICE (\([0-9A-F-]*\)).*/\1/p" | head -1)"
+        GLOBAL="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/.GlobalPreferences.plist"
+        [ "$LANGUAGE" = fr ] && REGION=FR || REGION=US
+        # Before its first start, a device has no such file: it then speaks the language of the Mac.
+        if [ -f "$GLOBAL" ]; then
+            xcrun simctl shutdown "$DEVICE" 2>/dev/null || true
+            plutil -replace AppleLanguages -json "[\"$LANGUAGE-$REGION\"]" "$GLOBAL"
+            plutil -replace AppleLocale -string "${LANGUAGE}_$REGION" "$GLOBAL"
+        fi
+        PICTURES="$OUT/$LANGUAGE$SUFFIX"
     fi
     cleanup() {
         "$ROOT/scripts/phone-bench.sh" stop "$BENCH"
@@ -60,6 +82,11 @@ run() (
     if [ -z "$IPHONE" ]; then
         xcrun simctl bootstatus "$DEVICE" -b >/dev/null
         xcrun simctl uninstall "$DEVICE" app.chjave.essai 2>/dev/null || true
+        if [ -n "$SUFFIX" ]; then
+            xcrun simctl uninstall "$DEVICE" app.chjave 2>/dev/null || true
+            xcrun simctl install "$DEVICE" "$REAL/Build/Products/Debug-iphonesimulator/Chjave.app"
+            export TEST_RUNNER_BENCH_AUTOFILL=1
+        fi
         # The hour and the bars of every picture Apple shows.
         xcrun simctl status_bar "$DEVICE" override --time 09:41 --dataNetwork wifi --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
@@ -73,6 +100,7 @@ run() (
     export TEST_RUNNER_BENCH_KEY
     : >"$LOG"
     xcodebuild_tests test-without-building -destination "$DESTINATION" \
+        -only-testing:"ChjavePhoneTests/PhoneTests/$ONLY" \
         -resultBundlePath "$BENCH/result.xcresult" 2>&1 |
         while IFS= read -r line; do
             printf '%s\n' "$line" >>"$LOG"
@@ -96,11 +124,16 @@ if (source / "manifest.json").exists():
             if name:
                 shutil.copy(source / made["exportedFileName"], out / f"{name[0]}.png")
 PYTHON
-    rm -rf "$OUT/$LANGUAGE.xcresult"
+    rm -rf "$OUT/$LANGUAGE$SUFFIX.xcresult"
     if ! grep -q "TEST EXECUTE SUCCEEDED" "$LOG"; then
-        cp -R "$BENCH/result.xcresult" "$OUT/$LANGUAGE.xcresult"
+        cp -R "$BENCH/result.xcresult" "$OUT/$LANGUAGE$SUFFIX.xcresult"
         echo "$LANGUAGE: failed, see $LOG" >&2
         exit 1
+    fi
+
+    if [ -n "$SUFFIX" ]; then
+        echo "$LANGUAGE: passed, $PICTURES"
+        exit
     fi
 
     # What the iPhone sent is a store like any other: GnuPG reads it on the Mac.
@@ -114,6 +147,11 @@ PYTHON
 )
 
 mkdir -p "$OUT"
+if [ -n "$SUFFIX" ]; then
+    (cd "$ROOT/app" && xcodegen generate --quiet)
+    xcodebuild build -project "$ROOT/app/Chjave.xcodeproj" -scheme ChjaveMobile -configuration Debug \
+        -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath "$REAL" -quiet
+fi
 (cd "$ROOT/app" && xcodegen generate --quiet --spec tests.yml)
 if [ -n "$IPHONE" ]; then
     xcodebuild_tests build-for-testing -destination "platform=iOS,id=$IPHONE" -quiet

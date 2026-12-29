@@ -230,6 +230,12 @@ final class SettingsWindowModel {
         show(Bundle.main.url(forResource: "Libraries", withExtension: "txt"))
     }
 
+    /// The licences of the programs the app carries, listed by
+    /// scripts/build-tools.sh. A debug build may have none.
+    func openProgramsLicences() {
+        show(Bundle.main.sharedSupportURL?.appending(path: "tools/share/Programs.txt"))
+    }
+
     /// Opens a text file of the app in TextEdit: `LICENSE` has no extension,
     /// so the Mac would not know which app reads it.
     private func show(_ file: URL?) {

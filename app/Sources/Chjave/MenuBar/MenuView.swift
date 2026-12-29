@@ -9,6 +9,7 @@ struct MenuActions {
     var newEntry: () -> Void = {}
     var openApp: () -> Void = {}
     var copyPassword: (Entry) -> Void = { _ in }
+    var copyUsername: (Entry) -> Void = { _ in }
     var openEntry: (Entry) -> Void = { _ in }
     var sync: () -> Void = {}
     var lock: () -> Void = {}
@@ -100,6 +101,13 @@ final class MenuModel {
         case .settings: run(actions.settings)
         case .quit: run(actions.quit)
         }
+    }
+
+    /// `⌥↵`, as in the search panel. False when no entry is selected.
+    func copyUsername() -> Bool {
+        guard case .entry(let path) = selection, let entry = entries.first(where: { $0.path == path }) else { return false }
+        run { actions.copyUsername(entry) }
+        return true
     }
 
     /// Runs the line that carries `⌘` plus `character`. False if none does.

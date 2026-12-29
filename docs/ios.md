@@ -49,6 +49,8 @@ ASCredentialProviderExtensionCapabilities`.
 | Save a new password | `SupportsSavePasswordCredentials`, `performWithoutUserInteractionIfPossible(savePasswordRequest:)`, `prepareInterface(for: ASSavePasswordRequest)`, `completeSavePasswordRequest`. `event`: `.formDidDisappear`, `.generatedPasswordFilled`, `.userInitiated` | 26.2 |
 | Generate on a sign-up form | `SupportsGeneratePasswordCredentials`, `performWithoutUserInteraction(generatePasswordsRequest:)`, `ASGeneratePasswordsRequest` (`passwordFieldPasswordRules`, `passwordRulesFromQuirks`), `ASGeneratedPassword(kind:value:)` with `.strong`, `.alphanumeric`, `.passphrase` | 26.2 |
 | Codes received by SMS or email | `ASDeliveredVerificationCodesManager.oneTimeCodes(preferredDuration:anchor:)`, `consumeOneTimeCode(_:)`. Only for an enabled provider, with consent | 27 |
+| First screen, once turned on in Settings | `ShowsConfigurationUI`, `prepareInterfaceForExtensionConfiguration()`, `completeExtensionConfigurationRequest()` | 12 |
+| "Set Up Codes In" | No API of its own: iOS lists the apps that open the `otpauth` scheme (`CFBundleURLTypes`), then sends them the link or the QR code | Seen on 27.2 |
 | Turn Chjave on from the app | `ASSettingsHelper.requestToTurnOnCredentialProviderExtension()` (once per 10 s), `openCredentialProviderAppSettings()` | 18 / 17 |
 
 Shipped by others on 26.2: RoboForm (save and generate in Safari and apps), 1Password
@@ -57,7 +59,7 @@ Shipped by others on 26.2: RoboForm (save and generate in Safari and apps), 1Pas
 ### What the app and the extension share
 
 `ChjaveAutoFill` (`app.chjave.autofill`) opens the same store as the app. It never
-syncs, and keeps nothing: the keys are forgotten as soon as it answered.
+syncs, and keeps no secret: the keys are forgotten as soon as it answered.
 
 | What | Where |
 | --- | --- |
@@ -70,8 +72,14 @@ A store from before AutoFill is copied to the group, compared file by file, then
 final name; the old copy goes once the vault opened from the new place. A build signed
 without the group keeps everything where it was, and shows no AutoFill settings.
 
-iOS is told the name of an entry, its site, and whether it has a code, after each sync.
-The username is not there: only the decrypted entry has it.
+iOS is told the name of an entry, its site, and whether it has a code. The username is not
+there: only the decrypted entry has it. The app tells it after each sync; the extension, when
+it is turned on in Settings and each time it opens, since iOS forgets everything when an
+AutoFill app is turned off.
+
+The site of an entry is its `url:` line, or its name. An entry with neither, chosen by hand
+for a site and confirmed, is remembered for that site, 8 at most, in the usage notes of this
+iPhone: the store does not change. The notes forget them once the entry names a site itself.
 
 ### To do once on the Apple account
 
@@ -106,10 +114,15 @@ https://developer.apple.com/account/resources/identifiers:
   on a page without encryption, `localhost` aside.
 - `requestToTurnOnCredentialProviderExtension()` may answer no without asking anything:
   the button then leads to the settings.
+- `scripts/phone-tests.sh --autofill` turns Chjave on in Settings, reads the sites from its
+  first screen, chooses it in "Set Up Codes In", then fills a page in Safari. With Apple's
+  Passwords still on, Safari asks which of the two apps to open.
 - Memory: 35 MB at most, list, Face ID and decryption included, in a debug build with a small
   store and an RSA 3072 key.
 
-To verify on an iPhone: the suggestions above the keyboard, for passwords and for codes; how
+On an iPhone 15 Pro, the suggestions above the keyboard work for passwords.
+
+To verify on an iPhone: the same suggestions for 2FA codes; how
 iOS matches a `.domain` identity with subdomains, since it alone knows the page then; the
 memory with a large store.
 

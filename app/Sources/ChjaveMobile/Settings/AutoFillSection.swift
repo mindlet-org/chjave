@@ -1,4 +1,3 @@
-import AuthenticationServices
 import SwiftUI
 
 /// AutoFill: whether iOS offers the entries of Chjave above the keyboard,
@@ -18,7 +17,7 @@ struct AutoFillSection: View {
                 }
                 if isOn || needsSettings {
                     Button("Open the AutoFill settings") {
-                        Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                        Task { await AutoFill.openSettings() }
                     }
                 } else {
                     Button("Turn AutoFill on") {
@@ -28,6 +27,10 @@ struct AutoFillSection: View {
             }
         } header: {
             SystemLabel("AutoFill")
+        } footer: {
+            if isOn == true {
+                Text("On the same page of iOS, “Set Up Codes In” can send new 2FA codes to Chjave.")
+            }
         }
         // Back from the settings of iOS as well.
         .task(id: scenePhase) {
@@ -37,7 +40,7 @@ struct AutoFillSection: View {
     }
 
     private func turnOn() async {
-        let accepted = await ASSettingsHelper.requestToTurnOnCredentialProviderExtension()
+        let accepted = await AutoFill.turnOn()
         isOn = accepted
         needsSettings = !accepted
         // Tells iOS the entries at once.

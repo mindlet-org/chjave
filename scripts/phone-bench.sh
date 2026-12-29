@@ -91,6 +91,11 @@ entry "$STORE" "clients/indigo/$HOSTING" indigo https://hosting.example
 entry "$STORE" "$HOME_FOLDER/$BANK" 40718832 https://bank.example 2fa
 entry "$STORE" "$HOME_FOLDER/$POWER" camille@example.com https://power.example
 entry "$STORE" "$HOME_FOLDER/wifi" "" ""
+# One site, several accounts: what AutoFill has to tell apart.
+if [ -n "${BENCH_ACCOUNTS:-}" ]; then
+    entry "$STORE" clients/aurore/github.com aurore-bot https://github.com
+    entry "$STORE" clients/indigo/github.com indigo-ci https://github.com 2fa
+fi
 repository "$STORE" store
 
 STUDIO="$BENCH/studio"

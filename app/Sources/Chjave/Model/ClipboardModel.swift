@@ -87,6 +87,13 @@ final class ClipboardModel {
         }
     }
 
+    /// Copies a code to paste right away on a page. The window that shows it
+    /// says so: no banner.
+    func copyCode(_ value: String) {
+        write(value, concealed: false)
+        banner = nil
+    }
+
     /// Clears the clipboard now, if it still holds what Chjave copied.
     func clearIfOurs() {
         expiry?.cancel()

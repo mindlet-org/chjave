@@ -5,7 +5,7 @@ moment.
 
 | | |
 | --- | --- |
-| **Floating panel** | `⌥Space` from anywhere. Type a few letters of the service and of the client (`letter indi`), `↵` copies the password, `⌘↵` the 2FA code. |
+| **Floating panel** | `⌥Space` from anywhere. Type a few letters of the service and of the client (`letter indi`), `↵` copies the password, `⌘↵` the 2FA code, `⌥↵` the username. |
 | **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared; a click clears it now. Sync, conflicts and the lock speak there too. |
 | **Menu bar item** | Sync state, recent entries, lock. |
 | **Window** | Browse the folders as a tree; create, edit, move and delete entries; move or rename a folder; password generator; sync journal; first-launch setup. |
@@ -31,9 +31,10 @@ in [Assistants](assistants.md).
 | --- | --- |
 | `⌥Space` | The quick search, over any app. Another key can be chosen in the settings. |
 | `↵` / `⌘↵` | Copy the password / the 2FA code |
+| `⌥↵` / `⌘U` | Copy the username, in the quick search / in the window |
 | `⌘N` / `⌘E` | New entry / edit this one |
 | `⌘D` | Pin as a favorite |
 | `⌘Y` | Its history |
 | `⌘1` … `⌘5` | All, dev secrets, 2FA codes, recents, health |
-| `⌘⇧E` | Make a space of a folder |
+| `⌘⇧E` | Make a space of a folder. On a dev secret, copy its `export` line |
 | `⌘S` / `⌘L` | Sync / lock |

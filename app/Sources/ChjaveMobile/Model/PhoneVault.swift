@@ -23,6 +23,8 @@ final class PhoneVault: VaultModel {
     private(set) var stage: Stage
     /// The banner after a copy.
     var notice: CopyNotice?
+    /// A 2FA setup another app or a site sent here: it waits for an entry.
+    var received: ReceivedCode?
     /// The person's key, as imported.
     private(set) var key: KeyInfo?
 
@@ -136,6 +138,7 @@ final class PhoneVault: VaultModel {
         Places.erase()
         Preferences.reset(keepingAccess: keepingAccess)
         key = nil
+        received = nil
         stage = .setup
         Task { await AutoFill.forget() }
     }
@@ -259,5 +262,13 @@ final class PhoneVault: VaultModel {
             guard let person = try? Keychain.read(.person(fingerprint)) else { continue }
             _ = try? keyring.importPublicKeys(data: person)
         }
+    }
+}
+
+extension [SpaceSync] {
+    /// The entries a sync brought with another content.
+    var changedEntries: [String] {
+        flatMap { $0.report?.received ?? [] }
+            .flatMap { describeChange(commit: $0).path.split(separator: ", ").map(String.init) }
     }
 }

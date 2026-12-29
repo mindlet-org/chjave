@@ -640,6 +640,9 @@ private struct AboutSection: View {
         SettingRow(title: .settingsAboutLibraries, detail: Text(.settingsAboutLibrariesDetail)) {
             ActionButton(title: .settingsAboutLicences, kind: .ghost, size: .small) { model.openLibrariesLicences() }
         }
+        SettingRow(title: .settingsAboutPrograms, detail: Text(.settingsAboutProgramsDetail)) {
+            ActionButton(title: .settingsAboutLicences, kind: .ghost, size: .small) { model.openProgramsLicences() }
+        }
         SettingRow(title: .settingsAboutPrivacy, detail: Text(.settingsAboutPrivacyDetail), isLast: true)
     }
 

@@ -23,6 +23,10 @@
 				<true/>
 				<key>ProvidesOneTimeCodes</key>
 				<true/>
+				<!-- Turned on in the settings of iOS: a screen of Chjave, which
+				     gives iOS the entries at once. See FirstTimeView. -->
+				<key>ShowsConfigurationUI</key>
+				<true/>
 			</dict>
 		</dict>
 	</dict>

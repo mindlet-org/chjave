@@ -6,6 +6,36 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+Chjave needs nothing else on a Mac: someone who never used `pass` opens it, and is set up.
+
+### Added
+
+- **There is nothing to install before Chjave on a Mac.** The app brings GnuPG, its passphrase
+  window, Git and GitHub's program, for a Mac that has none. Yours come first when you have
+  them.
+- **Someone who never used `pass` is set up by the first launch**: their key, their store, and
+  the name that signs their changes.
+- **Signing in to GitHub from the window of a space**, with a code to paste in the browser: no
+  terminal to share a folder, nor to join one.
+- **`⌥↵` copies the username in the quick search**, beside `↵` for the password and `⌘↵` for
+  the 2FA code, and on an entry of the menu bar.
+- **On the iPhone, Chjave is among the apps of "Set Up Codes In"**: a link or a QR code that
+  sets up a 2FA code opens it, and it asks which entry the code belongs to.
+- **On the iPhone, the list offers to turn AutoFill on**, once. Turned on in the settings of
+  iOS, Chjave shows a first screen that reads the site of each entry.
+- **An entry without an address, chosen for a site in AutoFill, is remembered for that site**
+  on that iPhone.
+
+### Fixed
+
+- **The first launch opens on the setup**, and not on a search that says there is no store. So
+  does `⌥Space` until the store is there.
+- **iOS learns the entries as soon as AutoFill is turned on**, instead of after the next sync.
+- **`⌘⇧E` makes a space again.** It did nothing unless a dev secret was selected, whose
+  `export` line it copies.
+
 ## [0.7.0] - 2026-12-28
 
 Chjave gets its own name for macOS, `app.chjave`, and says less on every screen.

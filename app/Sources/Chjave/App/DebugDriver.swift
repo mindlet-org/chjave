@@ -233,6 +233,8 @@
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                     characters: typed, charactersIgnoringModifiers: typed, isARepeat: false, keyCode: code)
             else { return }
+            // macOS offers a ⌘ key to the menu bar first, but not a made-up one.
+            if flags.contains(.command), NSApplication.shared.mainMenu?.performKeyEquivalent(with: event) == true { return }
             NSApplication.shared.sendEvent(event)
         }
 

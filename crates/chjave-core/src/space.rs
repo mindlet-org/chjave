@@ -371,6 +371,28 @@ impl Store {
         Ok(events)
     }
 
+    /// Has Git sign the changes with the name and the address of the
+    /// person's key, in the spaces where it was never told who they are. It
+    /// would make an address up from the name of the machine, or refuse to
+    /// record anything.
+    pub fn sign_changes(&self) -> Result<()> {
+        let mut unsigned = self.spaces()?;
+        unsigned.retain(|space| space.repository.exists() && !space.repository.knows_signer());
+        if unsigned.is_empty() {
+            return Ok(());
+        }
+        let (_, recipients) = self.folder_recipients("")?;
+        let Some(key) = self.backend().signer(&recipients) else {
+            return Ok(());
+        };
+        let email = key.email().unwrap_or_default();
+        for space in unsigned.iter().filter(|_| !email.is_empty()) {
+            space.repository.configure("user.name", key.name())?;
+            space.repository.configure("user.email", email)?;
+        }
+        Ok(())
+    }
+
     /// Gives `folder` a repository of its own, so that it can be shared
     /// without the rest of the store. Its people stay the same. The folder
     /// is created if it does not exist.
@@ -407,6 +429,7 @@ impl Store {
                 .collect();
             let files: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
             repository.init()?;
+            self.sign_changes()?;
             repository.commit(&files, FIRST_OF_SPACE)?;
             self.ignore(folder, &format!("Give {folder} its own repository"))
         })();
@@ -460,6 +483,7 @@ impl Store {
                 fs::create_dir_all(parent)?;
             }
             fs::rename(&arriving, &directory)?;
+            self.sign_changes()?;
             self.ignore(folder, &format!("Join {folder}"))
         })();
         if joined.is_err() {

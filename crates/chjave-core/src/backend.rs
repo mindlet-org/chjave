@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::crypto::{Crypto, GnuPg};
 use crate::error::Result;
 use crate::git::Repository;
+use crate::gpg::{Gpg, Key};
 
 #[derive(Debug, Clone)]
 pub struct Backend {
@@ -56,6 +57,18 @@ impl Backend {
             #[cfg(feature = "native")]
             GitEngine::Library(_) => 1,
         }
+    }
+
+    /// The key of the person among `recipients`: it says who signs the
+    /// changes when Git does not know. Not asked to libgit2, which gets it
+    /// with its access.
+    pub(crate) fn signer(&self, recipients: &[String]) -> Option<Key> {
+        if !matches!(self.git, GitEngine::Program) {
+            return None;
+        }
+        let gpg = Gpg::find().ok()?;
+        let own = recipients.iter().find(|key| gpg.has_secret_key(key))?;
+        gpg.public_key(own)
     }
 
     /// The repository at `root`, worked on by this backend's Git.

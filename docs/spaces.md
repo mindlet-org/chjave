@@ -11,8 +11,9 @@ never see the names of yours.
 3. **You** see their request. They read their fingerprint to you, on the phone or face to
    face, and the folder is encrypted again for both of you.
 
-It needs the [`gh`](https://cli.github.com) program, signed in (`gh auth login`), on each
-Mac. Without it, or for a repository elsewhere, give an address Git can already reach.
+Both of you need a GitHub account: the window of the space has a button to sign in, with a
+code to paste on GitHub's page. For a repository elsewhere, give an address Git can already
+reach. From a terminal, sign in with [`gh`](https://cli.github.com): `gh auth login`.
 
 Access to the repository shows the names; a checked key opens the secrets. Taking someone
 off removes both, and lists the passwords to change: what they already read, they know.

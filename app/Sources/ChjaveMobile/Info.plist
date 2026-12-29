@@ -8,6 +8,21 @@
 		<string>Inter-VariableFont_opsz,wght.ttf</string>
 		<string>JetBrainsMono[wght].ttf</string>
 	</array>
+	<!-- A 2FA setup: what a site opens with "Set up a code". It also puts
+	     Chjave in the settings of iOS, under "Set Up Codes In". -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.chjave.otpauth</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>otpauth</string>
+			</array>
+		</dict>
+	</array>
 	<!-- A refresh now and then, while the app sleeps: the sync, nothing
 	     decrypted. See ChjaveMobileApp.refresh. -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

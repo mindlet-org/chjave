@@ -213,6 +213,38 @@ pub fn github_state() -> Result<GitHubState> {
     })
 }
 
+/// Signing in to GitHub, under way: the person types `code` on the page at
+/// `address`. Forgetting this object gives up.
+#[derive(uniffi::Object)]
+pub struct GitHubSignIn(github::SignIn);
+
+#[uniffi::export]
+impl GitHubSignIn {
+    /// Asks GitHub for a code. Uses the network.
+    #[uniffi::constructor]
+    pub fn start() -> Result<Self> {
+        Ok(Self(github()?.sign_in()?))
+    }
+
+    pub fn code(&self) -> String {
+        self.0.code.clone()
+    }
+
+    pub fn address(&self) -> String {
+        self.0.address.clone()
+    }
+
+    /// Waits for the person, minutes maybe. False when they refused, took
+    /// too long, or gave up.
+    pub fn wait(&self) -> Result<bool> {
+        Ok(self.0.wait()?)
+    }
+
+    pub fn cancel(&self) {
+        self.0.cancel();
+    }
+}
+
 /// The name to propose for the space at `url`: "clients" for
 /// "https://github.com/aurore/pass-clients.git". May be empty, or one a
 /// folder cannot have: see `is_valid_path`.

@@ -36,15 +36,17 @@ final class AddSpaceModel: SheetModel {
     private var accepted: String?
 
     let work = Work()
+    let gitHubSignIn: GitHubSignInModel
 
     private let vault: VaultModel
     private var hasNamedRepository = false
     private var hasNamedFolder = false
 
-    init(mode: Mode, folder: String, vault: VaultModel) {
+    init(mode: Mode, folder: String, vault: VaultModel, clipboard: ClipboardModel) {
         self.mode = mode
         self.folder = folder
         self.vault = vault
+        gitHubSignIn = GitHubSignInModel(clipboard: clipboard)
         suggestRepository()
     }
 
@@ -136,7 +138,6 @@ final class AddSpaceModel: SheetModel {
             let state = try await GitHub.state()
             gitHub = state
             if owner.isEmpty { owner = state.account ?? "" }
-            if state.account == nil { place = .address }
             guard state.account != nil else { return }
             invitations = (try? await GitHub.invitations()) ?? []
             // Accepting has an effect on GitHub: only what is known to be a
@@ -147,6 +148,13 @@ final class AddSpaceModel: SheetModel {
             gitHub = GitHubState(isInstalled: true, account: nil, owners: [])
             place = .address
         }
+    }
+
+    /// Signs in, then asks again what only an account can see.
+    func signIn() async {
+        guard await gitHubSignIn.start() else { return }
+        gitHub = nil
+        await load()
     }
 
     /// Does what the sheet says. Gives the folder of the space.

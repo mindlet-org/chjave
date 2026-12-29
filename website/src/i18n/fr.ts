@@ -129,9 +129,8 @@ export const fr: Dict = {
   install: {
     title: 'Prends la clé',
     steps: [
-      { title: 'Installe GnuPG et Git', code: 'brew install gnupg git' },
       { title: 'Télécharge Chjave et glisse-le dans Applications', button: 'Télécharger la {v}' },
-      { title: 'Ouvre-le. Il trouve ton dépôt pass, ou en crée un avec toi.' },
+      { title: 'Ouvre-le. Il trouve ton dépôt pass, ou en crée un avec toi. Rien d’autre à installer.' },
     ],
     need: 'Il te faut un Mac avec une puce Apple et macOS 15 ou plus récent.',
     cli: 'Seulement le terminal, sur Mac ou sur Linux :',

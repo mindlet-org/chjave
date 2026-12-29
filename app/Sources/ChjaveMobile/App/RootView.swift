@@ -21,5 +21,10 @@ struct RootView: View {
             }
         }
         .animation(.default, value: vault.stage)
+        // Kept until the vault opens.
+        .onOpenURL { url in
+            guard vault.stage != .setup else { return }
+            vault.received = ReceivedCode(uri: url.absoluteString)
+        }
     }
 }

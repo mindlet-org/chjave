@@ -48,6 +48,7 @@ struct PanelView: View {
             WholeItems(spacing: 16) {
                 KeyHint(key: "↵", action: .panelKeyCopy)
                 KeyHint(key: "⌘↵", action: .panelKeyOtp)
+                KeyHint(key: "⌥↵", action: .panelKeyUsername)
                 KeyHint(key: "⌘N", action: .panelKeyNew)
                 KeyHint(key: "⌘O", action: .panelKeyOpen)
                 KeyHint(key: "⌘D", action: .favoritesKey)

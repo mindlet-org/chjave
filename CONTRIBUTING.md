@@ -98,15 +98,25 @@ node --test browser/tests/logic.test.mjs browser/tests/page.test.mjs
 The tests never touch your own store: each one builds a throwaway store with a throwaway key.
 To run the app on a store of your choice, set `PASSWORD_STORE_DIR` and `GNUPGHOME`.
 
+`run-app.sh` uses the programs of your Mac. To see Chjave as someone who never installed
+anything, build the tools it carries, then start it with an empty home folder and nothing of
+yours in sight:
+
+```bash
+./scripts/build-tools.sh && ./scripts/run-app.sh
+./scripts/first-launch.sh
+```
+
 The iPhone app is touched like a person would, on a made-up store this Mac serves over SSH:
 
 ```bash
 ./scripts/phone-tests.sh                # two simulators at once, in English and in French
+./scripts/phone-tests.sh --autofill     # AutoFill: the settings of iOS, then Safari
 ./scripts/phone-tests.sh en <iPhone>    # an iPhone, unlocked, on the same Wi-Fi
 ```
 
 It leaves the pictures of the App Store in `dist/app-store/`. Face ID, the camera and
-AutoFill need a person: check them by hand on an iPhone.
+the suggestions above the keyboard need a person: check them by hand on an iPhone.
 
 ## Releasing
 
@@ -114,9 +124,13 @@ AutoFill need a person: check them by hand on an iPhone.
 ./scripts/release.sh
 ```
 
-builds `dist/Chjave-<version>.dmg`. Without a signing identity the app is signed for this
-Mac only. The build people download is signed with the Developer ID of Mindlet and
-notarized by Apple, so any Mac opens it:
+builds `dist/Chjave-<version>.dmg`. The first time, `scripts/build-tools.sh` takes a few
+minutes to build the GnuPG and the Git the app carries for a Mac that has none. Their
+versions and checksums are in that script: a security fix in either one is a new version of
+Chjave to publish.
+
+Without a signing identity the app is signed for this Mac only. The build people download
+is signed with the Developer ID of Mindlet and notarized by Apple, so any Mac opens it:
 
 ```bash
 CHJAVE_SIGN_IDENTITY="Developer ID Application: Mindlet (H852PCKRZ7)" \
@@ -161,6 +175,7 @@ control Finder. The background is the 3D corridor of the website, drawn by its o
 ```
 
 sends a build to App Store Connect, for the testers of the team in TestFlight. Without
-`--upload`, it stops at a signed app in `dist/testflight/`. Before each upload,
+`--upload`, it stops at a signed app in `dist/testflight/`. With `--store`, the App Store can
+take the build too. Before each upload,
 `CURRENT_PROJECT_VERSION` goes up by one in `app/project.yml`, for `ChjaveMobile` and
 `ChjaveAutoFill`.

@@ -43,7 +43,7 @@ extension ManagerModel {
         {
             folder = current
         }
-        let add = AddSpaceModel(mode: mode, folder: folder, vault: vault)
+        let add = AddSpaceModel(mode: mode, folder: folder, vault: vault, clipboard: services.clipboard)
         sheet = .addSpace(add)
         Task { await add.load() }
     }

@@ -14,6 +14,7 @@ transcript-ins-pass.txt
 # Swift side: everything here is rebuilt by scripts/run-app.sh
 app/Chjave.xcodeproj/
 app/build/
+app/build-autofill/
 app/build-release/
 app/Packages/*/.build/
 app/Packages/ChjaveCore/ChjaveFFI.xcframework/

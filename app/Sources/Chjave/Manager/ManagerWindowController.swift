@@ -301,6 +301,11 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 default: break
                 }
             }
+            DebugDriver.actions["space-sign-in"] = {
+                if case .addSpace(let add) = model.sheet { Task { await add.signIn() } }
+            }
+            // The email of a new key: the driver cannot type "@".
+            DebugDriver.commands["setup-email"] = { model.setup.keyEmail = $0 }
             DebugDriver.facts["spaces"] = {
                 var facts: [String: Any] = [
                     "spaces": model.vault.spaces.map { "\($0.folder.isEmpty ? "/" : $0.folder) \(model.vault.badge(of: $0.folder))" },
