@@ -491,7 +491,8 @@ extension ManagerModel {
         case .newEntry: newEntryWhenReady(named: "")
         case .importFile: chooseImportFile()
         case .addPerson: openAddPerson()
-        case .addSpace: openAddSpace(.share)
+        // Someone with nothing to share yet was invited.
+        case .addSpace: openAddSpace(vault.entries.isEmpty ? .join : .share)
         case .tidy: openTidy()
         case .synchronize: synchronize()
         case .lock: lock()

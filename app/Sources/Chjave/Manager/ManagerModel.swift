@@ -77,6 +77,7 @@ final class ManagerModel {
             switch self {
             case .conflict(let conflict): conflict.close()
             case .removePerson(let remove): remove.close()
+            case .addSpace(let add): add.gitHubSignIn.close()
             default: break
             }
         }
@@ -221,12 +222,12 @@ final class ManagerModel {
         if isKey { unlockIfWanted() } else { resignedKey() }
     }
 
-    /// Asks for Touch ID once per opening, and only when the window is in
-    /// front with the keyboard. Asked earlier, the dialog shows before
+    /// Asks for Touch ID once per opening, after the setup if there is one,
+    /// and only when the window is in front with the keyboard. Asked earlier, the dialog shows before
     /// Chjave is the active app, ends up behind the window that follows,
     /// and waits for a click instead of a finger.
     private func unlockIfWanted() {
-        guard unlockIsWanted, windowIsKey, screen != .loading else { return }
+        guard unlockIsWanted, windowIsKey, screen != .loading, screen != .setup else { return }
         unlockIsWanted = false
         if screen == .locked { unlock() }
     }
@@ -248,7 +249,9 @@ final class ManagerModel {
                 awaitedNewEntry = nil
                 newEntry(named: name)
             }
-        case .locked: forgetSecrets()
+        case .locked:
+            forgetSecrets()
+            unlockIfWanted()
         case .loading, .setup, .blocked: detail.show(nil)
         }
     }

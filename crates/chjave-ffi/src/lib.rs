@@ -24,7 +24,7 @@ use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
 use chjave_core::{
-    audit, change, dev, health, import, keyring_lock, overview, search, share, space,
+    audit, change, dev, health, import, keyring_lock, overview, pinentry, search, share, space,
 };
 use zeroize::Zeroizing;
 
@@ -1684,6 +1684,22 @@ pub fn create_store(store_path: Option<String>, recipients: Vec<String>) -> Resu
     let root = store_path.map_or_else(Store::default_root, PathBuf::from);
     Store::create(root, &recipients, true)?;
     Ok(())
+}
+
+/// Has Git sign the changes with the name of the key that opens the store,
+/// if it was never told who the person is. For a store that came from
+/// elsewhere: `create_store` does it.
+#[uniffi::export]
+pub fn sign_changes(store_path: Option<String>) -> Result<()> {
+    let root = store_path.map_or_else(Store::default_root, PathBuf::from);
+    Ok(Store::open(root)?.sign_changes()?)
+}
+
+/// Makes sure GnuPG has a window to ask for the passphrase in, before it is
+/// asked to create or read a key. What it needs is kept in `data_dir`.
+#[uniffi::export]
+pub fn prepare_passphrase_window(data_dir: String) -> Result<()> {
+    Ok(pinentry::prepare(&Gpg::find()?, Path::new(&data_dir))?)
 }
 
 /// Copies the store at the Git address `url` to `store_path` (the default

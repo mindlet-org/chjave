@@ -58,7 +58,7 @@ pub fn remove_left_behind() -> Result<()> {
 }
 
 /// Where `gpg` keeps its files: `$GNUPGHOME`, else `~/.gnupg`.
-fn gnupg_home() -> PathBuf {
+pub(crate) fn gnupg_home() -> PathBuf {
     match env::var_os("GNUPGHOME").filter(|home| !home.is_empty()) {
         Some(home) => home.into(),
         None => PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".gnupg"),

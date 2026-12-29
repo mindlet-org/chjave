@@ -2,12 +2,13 @@
 # Builds the version of Chjave that gets installed: a release build, in a disk image.
 #
 #   1. scripts/build-core.sh   Rust core → Swift package, and the command
-#   2. xcodegen                app/project.yml → Chjave.xcodeproj
-#   3. xcodebuild              compiles the app, Release configuration, and puts the
-#                              command and the browser extension in it
-#   4. scripts/sign-app.sh     signs it, what is inside first (see below)
-#   5. scripts/make-dmg.sh     wraps it in dist/Chjave-<version>.dmg, laid out by Finder
-#   6. notarytool, stapler     asks Apple to check it (only when asked, see below)
+#   2. scripts/build-tools.sh  GnuPG, Git and gh, for a Mac that has none
+#   3. xcodegen                app/project.yml → Chjave.xcodeproj
+#   4. xcodebuild              compiles the app, Release configuration, and puts the
+#                              command, the browser extension and the tools in it
+#   5. scripts/sign-app.sh     signs it, what is inside first (see below)
+#   6. scripts/make-dmg.sh     wraps it in dist/Chjave-<version>.dmg, laid out by Finder
+#   7. notarytool, stapler     asks Apple to check it (only when asked, see below)
 #
 # Signing. A Mac refuses to open an app from the Internet unless Apple knows who
 # made it. Two environment variables decide how far this script goes:
@@ -42,6 +43,7 @@ if [ -n "$PROFILE" ] && [ "$IDENTITY" = "-" ]; then
 fi
 
 "$ROOT/scripts/build-core.sh" --mac
+"$ROOT/scripts/build-tools.sh"
 
 cd "$APP_DIR"
 echo "Xcode project"

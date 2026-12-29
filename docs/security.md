@@ -5,6 +5,10 @@ What Chjave does with your secrets, what it never does, and what others can see.
 - **Your secrets never leave GnuPG.** Chjave asks `gpg` to decrypt one entry at a time, when
   you ask for it. The private key and its passphrase stay with `gpg-agent`; Chjave never
   sees either.
+- **The programs it carries are the real ones.** On a Mac without GnuPG or Git, Chjave uses
+  its own copies, built by `scripts/build-tools.sh` from the published sources, whose
+  checksums are written there. `gh` is the one GitHub signed. Yours come first when you
+  have them.
 - **Nothing is kept decrypted.** A password goes to the clipboard, marked as concealed so
   clipboard managers skip it, and is cleared after 45 seconds (the delay is a setting).
 - **No server, no account, no telemetry.** The only network traffic is `git` talking to

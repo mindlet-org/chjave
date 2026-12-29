@@ -111,18 +111,15 @@ in the simulator only. [Set it up →](docs/iphone.md)
 
 ## Install
 
-You need a Mac with Apple silicon and macOS 15 or later, with GnuPG and Git:
-
-```bash
-brew install gnupg git
-```
-
-Then download the disk image from the
+You need a Mac with Apple silicon and macOS 15 or later. Download the disk image from the
 [latest release](https://github.com/mindlet-org/chjave/releases/latest) and drag Chjave into
-Applications. The first launch finds your `pass` store, or creates one with you. New versions
-install themselves.
+Applications. The first launch finds your `pass` store, or creates your key and your store
+with you. New versions install themselves.
 
-For the terminal alone, on a Mac or on Linux:
+There is nothing else to install: Chjave uses the GnuPG and the Git of your Mac, and brings
+its own when there are none.
+
+For the terminal alone, on a Mac or on Linux, with GnuPG and Git installed:
 
 ```bash
 cargo install --git https://github.com/mindlet-org/chjave chjave-cli

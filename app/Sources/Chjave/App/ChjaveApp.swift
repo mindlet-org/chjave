@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(
             services: services,
             actions: MenuActions(
-                search: { panel.show() },
+                search: { [weak self] in self?.search { $0.show() } },
                 newEntry: { manager.show(newEntry: true) },
                 openApp: { manager.show() },
                 copyPassword: { panel.copy(.password, of: $0) },
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services.tools.repair()
 
         // ⌥Space from anywhere, or the shortcut chosen in the settings.
-        services.hotKey.start { panel.toggle() }
+        services.hotKey.start { [weak self] in self?.search { $0.toggle() } }
         #if DEBUG
             DebugDriver.start(panel: panel, island: island, manager: manager, services: services)
             DebugDriver.actions["settings"] = { settings.show() }
@@ -101,13 +101,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ] as [String: Any]
             }
         #endif
-        panel.show()
+        if manager.setup.comesFirst { manager.show() } else { panel.show() }
     }
 
     /// Opening the app again (Finder, Spotlight) shows the panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { panel?.show() }
+        if !hasVisibleWindows { search { $0.show() } }
         return true
+    }
+
+    /// Opens the panel, or the setup for as long as there is no store to
+    /// search.
+    private func search(_ open: (PanelController) -> Void) {
+        guard let panel, let manager else { return }
+        if manager.setup.isStoreThere { open(panel) } else { manager.show() }
     }
 
     /// A secret never outlives the app in the clipboard.

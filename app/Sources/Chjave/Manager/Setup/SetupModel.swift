@@ -67,8 +67,8 @@ final class SetupModel {
     /// The Git address of a store that lives elsewhere.
     var cloneAddress = ""
     var keyChoice: KeyChoice?
-    /// For a new key: who it belongs to.
-    var keyName = ""
+    /// For a new key: who it belongs to. The name of the session, to begin with.
+    var keyName = NSFullUserName()
     var keyEmail = ""
     var passphraseNoted = false {
         didSet {
@@ -108,6 +108,22 @@ final class SetupModel {
         chosenKey ?? health?.usableKeys.first
     }
 
+    /// The same as `hasStore`, by a look at the disk: for what cannot wait
+    /// until GnuPG and Git answered.
+    var isStoreThere: Bool { FileManager.default.fileExists(atPath: storePath + "/.gpg-id") }
+
+    /// Whether the app opens on the setup rather than on the search. Always
+    /// without a store. With one, until the steps that were begun are over;
+    /// someone who used `pass` before Chjave is only asked once.
+    var comesFirst: Bool {
+        guard isStoreThere else { return true }
+        return !record.isComplete && (record.wasShown != true || record.step > 0)
+    }
+
+    /// Chjave was opened from its disk image: nothing it writes can lead to
+    /// it for long.
+    var isPassing: Bool { services.tools.state?.isPassing == true }
+
     /// A folder is a store once it says who it is encrypted for. A folder
     /// without a `.gpg-id`, the copy of some other repository for example,
     /// is not one: nothing in it can be opened or added to.
@@ -146,7 +162,7 @@ final class SetupModel {
         switch step {
         case .store: return storeChoice != .clone || cloneAddress.nonBlank != nil
         case .key:
-            if keyChoice == .create { return keyName.nonBlank != nil && keyEmail.nonBlank != nil }
+            if keyChoice == .create { return keyName.nonBlank != nil && keyEmail.contains("@") }
             return keyChoice != nil
         case .backup: return exportedAt != nil || passphraseNoted
         case .mac: return true
@@ -169,6 +185,7 @@ final class SetupModel {
         if needed, isNeeded != true { resume(isReady: isReady) }
         isNeeded = needed
         settleChoices()
+        if needed, services.tools.state == nil { await services.tools.refresh() }
     }
 
     func advance() {
@@ -252,6 +269,8 @@ final class SetupModel {
         if step.rawValue > Step.key.rawValue, !isReady { step = .key }
         if step == .key, !hasStore, storeChoice != .create { step = .store }
         self.step = step
+        record.wasShown = true
+        save()
     }
 
     /// Makes sure the selected option of each step is one that exists.
@@ -304,30 +323,53 @@ final class SetupModel {
 
     // MARK: The key
 
-    /// Takes the key `fingerprint`. A store to create is created now, for
-    /// that key: a store cannot exist without knowing who it is encrypted for.
     private func use(_ fingerprint: String) {
-        let path = storePath
-        let mustCreate = !hasStore
         work(.preparingStore) {
-            if mustCreate {
-                try await Self.background { try createStore(storePath: path, recipients: [fingerprint]) }
-                await self.refresh()
-            }
-            self.record.keyFingerprint = fingerprint
-            await self.services.vault.reload()
-            self.go(to: .backup)
+            try await Self.background { try preparePassphraseWindow(dataDir: defaultDataDir()) }
+            try await self.settle(on: fingerprint)
         }
     }
 
+    /// Takes the key `fingerprint`. A store to create is created now, for
+    /// that key: a store cannot exist without knowing who it is encrypted for.
+    private func settle(on fingerprint: String) async throws {
+        let path = storePath
+        let mustCreate = !hasStore
+        try await Self.background {
+            if mustCreate {
+                try createStore(storePath: path, recipients: [fingerprint])
+            } else {
+                try signChanges(storePath: path)
+            }
+        }
+        if mustCreate { await refresh() }
+        record.keyFingerprint = fingerprint
+        await services.vault.reload()
+        go(to: .backup)
+    }
+
     /// GnuPG makes the key and asks for its passphrase in its own dialog.
+    /// The store follows: there is nothing left to choose.
     private func createKey() {
         let name = keyName.trimmingCharacters(in: .whitespaces)
         let email = keyEmail.trimmingCharacters(in: .whitespaces)
         work(.creatingKey) {
-            let key = try await Self.background { try generateKey(name: name, email: email) }
+            let key: KeyInfo
+            do {
+                key = try await Self.background {
+                    try preparePassphraseWindow(dataDir: defaultDataDir())
+                    return try generateKey(name: name, email: email)
+                }
+            } catch VaultError.KeyLocked {
+                // The window was closed. There is no key yet: nothing "stayed locked".
+                self.failure = Failure(
+                    label: .errorLabelEncryption, title: .setupKeyNotCreatedTitle, detail: .setupKeyNotCreatedDetail)
+                return
+            }
             await self.refresh()
             self.keyChoice = .existing(key.fingerprint)
+            self.activity = .preparingStore
+            try await self.settle(on: key.fingerprint)
         }
     }
 
@@ -433,6 +475,8 @@ final class SetupModel {
     /// What is kept between two launches.
     private struct Record: Codable {
         var isComplete = false
+        /// Nil in a file written before Chjave opened on the setup.
+        var wasShown: Bool?
         var step = 0
         var storeChoice: StoreChoice?
         var keyFingerprint: String?

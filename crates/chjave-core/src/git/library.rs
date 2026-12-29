@@ -695,6 +695,11 @@ impl Library {
             .map_err(git)
     }
 
+    /// Always: see `signature`.
+    pub fn knows_signer(&self) -> bool {
+        true
+    }
+
     /// Who signs a change: the repository's `user.name` and `user.email`,
     /// else the person's key, else Chjave.
     fn signature(&self, repository: &git2::Repository) -> Result<Signature<'static>> {

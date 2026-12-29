@@ -63,7 +63,7 @@ targets:
     # The command `chjave` and the browser extension, inside the app. Each time:
     # the script itself sees that nothing changed.
     postBuildScripts:
-      - name: Command and browser extension
+      - name: Command, browser extension and tools
         script: '"$SRCROOT/../scripts/embed-tools.sh"'
         basedOnDependencyAnalysis: false
     settings:

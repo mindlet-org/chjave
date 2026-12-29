@@ -25,6 +25,8 @@ pub mod offer;
 pub mod openpgp;
 pub mod otp;
 pub mod overview;
+#[cfg(unix)]
+pub mod pinentry;
 pub mod search;
 pub mod secret;
 pub mod share;
@@ -34,6 +36,7 @@ pub mod space;
 pub mod ssh;
 pub mod store;
 pub mod text;
+mod tools;
 pub mod usage;
 
 pub use error::{Error, Result};

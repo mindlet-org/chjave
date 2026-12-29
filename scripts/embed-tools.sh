@@ -4,12 +4,15 @@
 #
 #   Contents/Helpers/chjave                  the command, from scripts/build-core.sh
 #   Contents/Resources/browser-extension     the extension, from browser/extension
+#   Contents/SharedSupport/tools             GnuPG, Git and gh, from scripts/build-tools.sh
 #
-# Not in Contents/MacOS: "chjave" and "Chjave" would be the same file there.
+# The command is not in Contents/MacOS: "chjave" and "Chjave" would be the same
+# file there. The tools are not in Contents/Helpers: macOS wants nothing but
+# signed programs there, and they come with files of their own.
 #
 # The command is signed here with the identity of the build, because the
-# signature of the app covers it. scripts/sign-app.sh signs both again for a
-# release.
+# signature of the app covers it. scripts/sign-app.sh signs everything again for
+# a release.
 set -eu
 
 CONTENTS="$BUILT_PRODUCTS_DIR/$CONTENTS_FOLDER_PATH"
@@ -31,3 +34,16 @@ fi
 mkdir -p "$CONTENTS/Resources/browser-extension"
 rsync -a --delete --exclude .DS_Store \
     "$SRCROOT/../browser/extension/" "$CONTENTS/Resources/browser-extension/"
+
+# A debug build does without them, on a Mac that has its own.
+TOOLS="$SRCROOT/Helpers/tools"
+CARRIED="$CONTENTS/SharedSupport/tools"
+if [ -d "$TOOLS" ]; then
+    mkdir -p "$CARRIED"
+    rsync -a --delete --exclude .stamp "$TOOLS/" "$CARRIED/"
+elif [ "$CONFIGURATION" = "Release" ]; then
+    echo "error: $TOOLS is missing. Run scripts/build-tools.sh first." >&2
+    exit 1
+else
+    rm -rf "$CARRIED"
+fi

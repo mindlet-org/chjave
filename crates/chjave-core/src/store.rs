@@ -180,6 +180,7 @@ impl Store {
         if with_git {
             let repository = store.repository()?;
             repository.init()?;
+            store.sign_changes()?;
             repository.commit(&[Path::new(".gpg-id")], "Create the password store")?;
         }
         Ok(store)

@@ -29,6 +29,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Create (with the password generator), edit, delete an entry
 - [x] Sync state and journal, offline
 - [x] First launch in four steps: store, key, backup, Mac
+- [x] Nothing to install before: GnuPG, its passphrase window, Git and `gh` come with the app
 - [x] Locked window, dark theme
 - [x] Shortcuts on every keyboard layout: `⌘1` is the 1 key, on AZERTY too
 - [x] `⌘N` and `⌘O` from the floating panel; what was searched becomes the new name

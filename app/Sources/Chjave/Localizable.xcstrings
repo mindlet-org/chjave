@@ -1840,13 +1840,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything works on this Mac, but nothing is sent. In a terminal: xcode-select --install"
+            "value": "Chjave.app carries one, but it is not there. Install Chjave again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout marche sur ce Mac, mais rien n’est envoyé. Dans un terminal : xcode-select --install"
+            "value": "Chjave.app en apporte un, mais il n’y est plus. Réinstalle Chjave."
           }
         }
       }
@@ -1908,13 +1908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave needs it to decrypt. In a terminal: brew install gnupg pinentry-mac"
+            "value": "Chjave.app carries one, but it is not there. Install Chjave again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave en a besoin pour déchiffrer. Dans un terminal : brew install gnupg pinentry-mac"
+            "value": "Chjave.app en apporte un, mais il n’y est plus. Réinstalle Chjave."
           }
         }
       }
@@ -10430,6 +10430,40 @@
         }
       }
     },
+    "settings.about.programs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programs"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmes"
+          }
+        }
+      }
+    },
+    "settings.about.programsDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG, Git and GitHub CLI, for a Mac that has none."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GnuPG, Git et GitHub CLI, pour un Mac qui n’en a pas."
+          }
+        }
+      }
+    },
     "settings.about.publisher": {
       "extractionState": "manual",
       "localizations": {
@@ -11881,13 +11915,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG asks for your passphrase in its own window. Look behind this one if you do not see it."
+            "value": "Your passphrase is asked in its own window. Look behind this one if you do not see it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG demande ta phrase de passe dans sa propre fenêtre. Regarde derrière celle-ci si tu ne la vois pas."
+            "value": "Ta phrase de passe est demandée dans sa propre fenêtre. Regarde derrière celle-ci si tu ne la vois pas."
           }
         }
       }
@@ -12102,13 +12136,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG will ask you for a passphrase."
+            "value": "A window will ask you for a passphrase. Make it long: it is the only one to remember."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG te demandera une phrase de passe."
+            "value": "Une fenêtre te demandera une phrase de passe. Choisis-la longue : c’est la seule à retenir."
           }
         }
       }
@@ -12279,6 +12313,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "sans expiration"
+          }
+        }
+      }
+    },
+    "setup.key.notCreated.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your key was not created."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta clé n’a pas été créée."
+          }
+        }
+      }
+    },
+    "setup.key.notCreated.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It needs a passphrase. Press ↵ again and choose one in the window that opens."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il lui faut une phrase de passe. Refais ↵ et choisis-la dans la fenêtre qui s’ouvre."
           }
         }
       }
@@ -12738,6 +12806,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Créer un coffre neuf"
+          }
+        }
+      }
+    },
+    "setup.store.create.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To start from nothing. There is nothing to install."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour partir de zéro. Il n’y a rien à installer."
           }
         }
       }
@@ -16262,19 +16347,121 @@
         }
       }
     },
-    "space.github.signIn": {
+    "space.github.signIn.button": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub is not signed in on this Mac. Run “gh auth login” in the terminal, then open this window again. Or give an address."
+            "value": "Sign in to GitHub"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub n’est pas connecté sur ce Mac. Lance « gh auth login » dans le terminal, puis rouvre cette fenêtre. Ou donne une adresse."
+            "value": "Se connecter à GitHub"
+          }
+        }
+      }
+    },
+    "space.github.signIn.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave then creates the repository for you."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave crée ensuite le dépôt pour toi."
+          }
+        }
+      }
+    },
+    "space.github.signIn.join": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your invitations will show here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes invitations s’afficheront ici."
+          }
+        }
+      }
+    },
+    "space.github.signIn.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste this code on the page of GitHub. It is already copied."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle ce code sur la page de GitHub. Il est déjà copié."
+          }
+        }
+      }
+    },
+    "space.github.signIn.page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the page again"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rouvrir la page"
+          }
+        }
+      }
+    },
+    "space.github.signIn.refused.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not sign you in."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub ne t’a pas connecté."
+          }
+        }
+      }
+    },
+    "space.github.signIn.refused.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code was refused, or waited too long. Ask for another."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code a été refusé, ou a attendu trop longtemps. Demandes-en un autre."
           }
         }
       }
@@ -16285,13 +16472,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To create the repository itself, Chjave needs GitHub’s program: “brew install gh”, then “gh auth login”. Or give an address."
+            "value": "GitHub’s program is not in Chjave.app any more. Install Chjave again, or give an address."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour créer le dépôt lui-même, Chjave a besoin du programme de GitHub : « brew install gh », puis « gh auth login ». Ou donne une adresse."
+            "value": "Le programme de GitHub n’est plus dans Chjave.app. Réinstalle Chjave, ou donne une adresse."
           }
         }
       }

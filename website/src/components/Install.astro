@@ -13,7 +13,6 @@ const s = t.install;
       <li>
         <span class="steps__n">{i + 1}</span>
         <h3>{step.title}</h3>
-        {step.code && <div class="cmd"><code>{step.code}</code><button type="button" data-copy-text={step.code}>{s.copy}</button></div>}
         {step.button && <a class="button" href={links.download}>{step.button.replace('{v}', version)}<Door /></a>}
       </li>
     ))}

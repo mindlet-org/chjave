@@ -1,6 +1,6 @@
 #!/bin/sh
-# Signs Chjave.app, from the inside out: Sparkle's pieces and the command first,
-# then the app.
+# Signs Chjave.app, from the inside out: Sparkle's pieces, the tools and the
+# command first, then the app.
 #
 #   scripts/sign-app.sh <Chjave.app> [identity]
 #
@@ -18,6 +18,7 @@ set -eu
 APP="$1"
 IDENTITY="${2:--}"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+TOOLS="$APP/Contents/SharedSupport/tools"
 
 if [ "$IDENTITY" = "-" ]; then
     # No hardened runtime here: with it, macOS loads only libraries signed by
@@ -38,5 +39,14 @@ fi
 # The command the terminal and the browsers start. A program of its own, so it
 # needs a signature of its own: Apple checks it like the app.
 codesign "$@" --identifier app.chjave.command "$APP/Contents/Helpers/chjave"
+# GnuPG and Git: Apple checks every program of the app, wherever it is. gh keeps
+# the signature of GitHub, which Apple already checked.
+for PROGRAM in "$TOOLS"/bin/* "$TOOLS"/libexec/keyboxd "$TOOLS"/libexec/git-core/*; do
+    [ ! -L "$PROGRAM" ] || continue
+    case "$PROGRAM" in */gh | */gpgconf.ctl) continue ;; esac
+    codesign "$@" "$PROGRAM"
+done
+codesign "$@" "$TOOLS/pinentry-mac.app"
+codesign --verify --strict "$TOOLS/bin/gh"
 codesign "$@" "$APP"
 codesign --verify --strict --deep "$APP"

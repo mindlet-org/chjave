@@ -82,7 +82,7 @@ struct AddSpaceSheet: View {
     private var gitHub: some View {
         if let state = add.gitHub {
             if state.account == nil {
-                Banner(state.isInstalled ? .spaceGithubSignIn : .spaceGithubMissing, kind: .warning)
+                signIn(state, why: .spaceGithubSignInShare)
             } else {
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -109,6 +109,8 @@ struct AddSpaceSheet: View {
     private var join: some View {
         if add.gitHub == nil {
             words(.spaceGithubAsking)
+        } else if let state = add.gitHub, state.account == nil {
+            signIn(state, why: .spaceGithubSignInJoin)
         } else if !add.invitations.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 SystemLabel(.spaceInvitations(count: add.invitations.count)).padding(.bottom, 8)
@@ -132,6 +134,15 @@ struct AddSpaceSheet: View {
 
     // MARK: Both
 
+    @ViewBuilder
+    private func signIn(_ state: GitHubState, why: LocalizedStringResource) -> some View {
+        if state.isInstalled {
+            GitHubSignInCard(signIn: add.gitHubSignIn, why: why) { Task { await add.signIn() } }
+        } else {
+            Banner(.spaceGithubMissing, kind: .warning)
+        }
+    }
+
     private func address(help: LocalizedStringResource?) -> some View {
         Field(
             .spaceAddress, text: $add.address, prompt: "git@gitlab.com:societe/pass.git", mono: true, help: help,
@@ -153,6 +164,50 @@ struct AddSpaceSheet: View {
         case .insideSpace: .spaceOverlaps
         case nil: nil
         }
+    }
+}
+
+/// In place of what GitHub would show: a button to sign in, then the code to
+/// paste on its page.
+private struct GitHubSignInCard: View {
+    let signIn: GitHubSignInModel
+    /// What signing in is for.
+    let why: LocalizedStringResource
+    let start: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                if let code = signIn.code {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: code)
+                            .font(Theme.mono(24, weight: .semibold))
+                            .foregroundStyle(Color.ink)
+                            .textSelection(.enabled)
+                        words(.spaceGithubSignInCode)
+                    }
+                    Spacer(minLength: 0)
+                    ActionButton(title: .spaceGithubSignInPage, kind: .secondary, size: .small) { signIn.openPage() }
+                } else {
+                    words(why)
+                    Spacer(minLength: 0)
+                    ActionButton(title: .spaceGithubSignInButton, size: .small, action: start)
+                        .disabled(signIn.isStarting)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .border(Color.hairline, width: 1)
+            if let failure = signIn.failure { Banner(failure) }
+        }
+    }
+
+    private func words(_ text: LocalizedStringResource) -> some View {
+        Text(text)
+            .font(Theme.sans(13))
+            .foregroundStyle(Color.secondaryInk)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
