@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+Chjave needs nothing else on a Mac: someone who never used `pass` opens it, and is set up.
+
 ### Added
 
 - **There is nothing to install before Chjave on a Mac.** The app brings GnuPG, its passphrase
