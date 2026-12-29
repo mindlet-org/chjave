@@ -72,12 +72,22 @@ fn everything_from_nothing() {
             env::remove_var(name);
         }
     }
+    let mut gnupg = home.join(".gnupg");
+    if !cfg!(target_os = "macos") {
+        // On Linux, the usual folder shares the agent of the session, which
+        // may run already with the settings of another home.
+        gnupg = home.join("gnupg");
+        fs::create_dir(&gnupg).unwrap();
+        fs::set_permissions(&gnupg, fs::Permissions::from_mode(0o700)).unwrap();
+        // SAFETY: as above.
+        unsafe { env::set_var("GNUPGHOME", &gnupg) };
+    }
 
     // --- the key, whose passphrase is typed in a window
     let gpg = Gpg::find().unwrap();
     let data = home.join("Library/Application Support/Chjave");
     pinentry::prepare(&gpg, &data).unwrap();
-    let settings = home.join(".gnupg/gpg-agent.conf");
+    let settings = gnupg.join("gpg-agent.conf");
     let written = fs::read_to_string(&settings).unwrap();
     assert!(written.contains(programs.to_str().unwrap()), "{written}");
     let key = gpg
