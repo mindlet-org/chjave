@@ -17,10 +17,14 @@ final class PanelModel {
     }
 
     /// The entries to search in, the favorites then the most used. Set from
-    /// the vault.
+    /// the vault. A sync may bring some while the person is about to press
+    /// `↵`: the line stays on the same entry, wherever it went.
     var entries: [Entry] = [] {
         didSet {
-            if entries != oldValue { search() }
+            guard entries != oldValue else { return }
+            let path = selectedEntry?.path
+            search()
+            select(hits.firstIndex { $0.entry.path == path } ?? 0)
         }
     }
 
@@ -35,6 +39,7 @@ final class PanelModel {
     @ObservationIgnored var onToggleFavorite: (Entry) -> Void = { _ in }
     /// True while an entry is being decrypted.
     var isWorking = false
+    @ObservationIgnored private let finder = EntrySearch()
 
     var selectedEntry: Entry? {
         hits.indices.contains(selection) ? hits[selection].entry : nil
@@ -49,8 +54,7 @@ final class PanelModel {
         selection = min(max(index, 0), max(hits.count - 1, 0))
     }
 
-    /// Takes the list again and stays on the same entry, wherever its line
-    /// went: a pin moves it.
+    /// Takes the list again and goes to the line of an entry: a pin moved it.
     func follow(_ path: String, in entries: [Entry]) {
         self.entries = entries
         select(hits.firstIndex { $0.entry.path == path } ?? selection)
@@ -64,14 +68,10 @@ final class PanelModel {
         selection = 0
     }
 
-    /// Asks the core which entries match. This runs on every keystroke, on
-    /// the main thread: for a store of a few thousand entries it takes well
-    /// under a millisecond, and staying synchronous keeps the list exactly in
-    /// step with the field.
     private func search() {
         // Nothing typed yet: the favorites, each at its place. Then the core
         // ranks: a favorite only wins against an entry that matches as well.
-        hits = searchEntries(entries: query.isEmpty ? entries.favoritesFirst : entries, query: query)
+        hits = finder.hits(in: query.isEmpty ? entries.favoritesFirst : entries, for: query)
         selection = 0
     }
 }

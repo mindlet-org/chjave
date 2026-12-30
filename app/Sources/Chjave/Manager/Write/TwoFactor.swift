@@ -120,8 +120,8 @@ struct OtpPreview: View {
     let address: String
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            if let code = OtpCode.from(address, at: timeline.date) {
+        LiveCode(address: address) { code in
+            if let code {
                 HStack(spacing: 10) {
                     Icon(.Icons.check, size: 13).foregroundStyle(Color.ink)
                     Text(code.issuer?.nonBlank.map { .otpPreviewIssuer(issuer: $0) } ?? .otpPreview)
@@ -134,8 +134,10 @@ struct OtpPreview: View {
                         .foregroundStyle(Color.ink)
                         .textSelection(.enabled)
                         .fixedSize()
-                    SystemLabel(.detailOtpChanges(seconds: Int(code.remaining))).fixedSize()
-                    Spacer(minLength: 0)
+                    CodeSeconds(period: code.period, alignment: .leading) {
+                        SystemLabel(.detailOtpChanges(seconds: $0)).fixedSize()
+                    }
+                    .frame(height: 16)
                 }
                 .accessibilityElement(children: .combine)
             }

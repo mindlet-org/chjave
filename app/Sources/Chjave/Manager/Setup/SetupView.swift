@@ -250,6 +250,10 @@ private struct OptionCard<Extra: View>: View {
             }
             .frame(width: 16, height: 16)
             .border(isDisabled ? Color.tertiaryInk : Color.ink, width: 1)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { if !isDisabled { pick() } }
             .padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
@@ -257,6 +261,7 @@ private struct OptionCard<Extra: View>: View {
                         .font(Theme.sans(14.5, weight: .semibold))
                         .foregroundStyle(isDisabled ? Color.secondaryInk : Color.ink)
                         .lineLimit(1)
+                        .accessibilityHidden(true)
                     if let tag { Tag(text: tag, color: .ink) }
                 }
                 .frame(minHeight: 20)
@@ -272,8 +277,8 @@ private struct OptionCard<Extra: View>: View {
         .border(isOn ? Color.ink : Color.hairline, width: isOn ? 2 : 1)
         .contentShape(Rectangle())
         .onTapGesture { if !isDisabled { pick() } }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        // The card may hold a field to fill: each thing stays on its own.
+        .accessibilityElement(children: .contain)
     }
 
     private func detail(_ text: Text) -> some View {

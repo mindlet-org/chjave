@@ -18,7 +18,8 @@ extension VaultModel {
     /// The entries whose readers the list of `folder` decides: those of the
     /// folder and of its subfolders without a list of their own.
     public final func entries(decidedBy folder: String) -> [Entry] {
-        entries.filter { FolderTree.contains(folder, $0.folder) && listFolder(of: $0.folder) == listFolder(of: folder) }
+        let list = listFolder(of: folder)
+        return entries.filter { FolderTree.covers(folder, $0.folder) && listFolder(of: $0.folder) == list }
     }
 
     /// The folders whose own list has more than one key.

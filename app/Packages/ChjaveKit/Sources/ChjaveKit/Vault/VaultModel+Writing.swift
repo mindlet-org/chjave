@@ -134,7 +134,7 @@ extension VaultModel {
 
     /// Shows what changed, and starts to send it.
     public final func changed() async {
-        await refresh()
+        await refreshAfterChange()
         Task { await synchronize() }
     }
 }

@@ -42,7 +42,7 @@ private struct AddFilesSheet: View {
                 .foregroundStyle(Color.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }.disabled(add.isWorking)
+            CancelButton(model: model)
             ActionButton(title: add.isWorking ? .filesAdding : .filesAdd, key: "↵") { model.confirmAddFiles() }
                 .disabled(!add.canAdd)
         }
@@ -108,7 +108,7 @@ private struct RenameFileSheet: View {
         } info: {
             Text(verbatim: rename.path).font(Theme.mono(12)).foregroundStyle(Color.secondaryInk).lineLimit(1)
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .filesRename, key: "↵") { model.confirmRenameFile() }.disabled(!rename.canRename)
         }
         .onAppear { focus = true }
@@ -146,7 +146,7 @@ private struct DeleteFileSheet: View {
         } info: {
             Text(verbatim: delete.path).font(Theme.mono(12)).foregroundStyle(Color.secondaryInk).lineLimit(1)
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .deleteConfirm, kind: .danger, key: "⌘⌫", icon: .Icons.trash) { model.confirmDeleteFile() }
                 .disabled(delete.isWorking)
         }

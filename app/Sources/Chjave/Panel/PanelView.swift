@@ -148,6 +148,8 @@ private struct PanelLine: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.select(index) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         }
     }
 }
@@ -181,6 +183,7 @@ private struct EntryRow: View {
             }
             .buttonStyle(PressedStyle())
             .help(Text(hit.entry.isFavorite ? .favoritesRemove : .favoritesAdd))
+            .accessibilityLabel(Text(hit.entry.isFavorite ? .favoritesRemove : .favoritesAdd))
             Text(marked(hit.entry.name, found: hit.namePositions, bold: Theme.sans(14, weight: .bold)))
                 .font(Theme.sans(14, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? Color.onHighlight : Color.ink)

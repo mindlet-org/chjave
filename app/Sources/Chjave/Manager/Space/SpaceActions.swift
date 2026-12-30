@@ -14,7 +14,7 @@ extension ManagerModel {
         var id: String { folder }
     }
 
-    var spaceBlocks: [SpaceBlock] {
+    func makeSpaceBlocks() -> [SpaceBlock] {
         let spaces = vault.sharedSpaces
         guard !spaces.isEmpty else {
             return [SpaceBlock(folder: "", lines: FolderTree.lines(of: vault.entries, open: openFolders))]
@@ -55,7 +55,7 @@ extension ManagerModel {
             if case .addSpace = sheet { sheet = nil }
             section = .folder(folder)
             // Already there: read again, it has a repository now.
-            await folderDetail?.load()
+            folderDetail?.open()
             await journal.refresh()
         }
     }
@@ -71,7 +71,7 @@ extension ManagerModel {
         guard case .invite(let invite) = sheet, invite.canConfirm else { return }
         Task {
             guard await invite.confirm() else { return }
-            if case .invite = sheet { sheet = nil }
+            closeSheet(after: invite.work)
             await folderDetail?.loadMembers()
         }
     }
@@ -98,7 +98,7 @@ extension ManagerModel {
         guard case .leaveSpace(let leave) = sheet else { return }
         Task {
             guard await leave.confirm() else { return }
-            if case .leaveSpace = sheet { sheet = nil }
+            closeSheet(after: leave.work)
             section = .all
             await journal.refresh()
         }

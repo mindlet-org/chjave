@@ -80,7 +80,8 @@ final class MoveFolderModel: SheetModel {
 extension ManagerModel {
     /// `⌘E` on a folder: where it goes, or its new name.
     func openMoveFolder() {
-        guard canShare, let folder = folderDetail?.folder else { return }
+        // The store itself has no name to change.
+        guard canShare, let folder = folderDetail?.folder.nonBlank else { return }
         sheet = .moveFolder(MoveFolderModel(folder: folder, vault: vault))
     }
 
@@ -96,7 +97,7 @@ extension ManagerModel {
                 try await vault.moveFolder(move.folder, to: target)
             }
             guard isDone else { return }
-            if case .moveFolder = sheet { sheet = nil }
+            closeSheet(after: move.work)
             section = .folder(target)
             if wasOpen { setFolder(target, open: true) }
             await journal.refresh()
@@ -149,7 +150,7 @@ struct MoveFolderSheet: View {
         } info: {
             Text(.folderMoveCount(count: move.entryCount)).font(Theme.sans(12)).foregroundStyle(Color.secondaryInk)
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .folderMove, key: "↵") { model.confirmMoveFolder() }.disabled(!move.canMove)
         }
         .onAppear(perform: focusName)

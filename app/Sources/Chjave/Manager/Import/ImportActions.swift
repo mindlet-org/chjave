@@ -38,13 +38,14 @@ final class ImportDone {
 /// Coming from another password manager: choose the export, look at what
 /// Chjave understood, write it in one change.
 extension ManagerModel {
+    /// Also with an export on screen: another file takes its place.
     var canImport: Bool {
-        screen == .main && sheet == nil && form == nil && importing == nil
+        screen == .main && sheet == nil && form == nil && importing?.isImporting != true
     }
 
     /// Asks for the exported file, over the window.
     func chooseImportFile() {
-        guard screen == .main, sheet == nil, form == nil else { return }
+        guard canImport else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.commaSeparatedText, .plainText]
         panel.allowsMultipleSelection = false
@@ -65,16 +66,20 @@ extension ManagerModel {
     /// Reads the file and shows what it holds. Nothing is written yet.
     func openImport(_ url: URL) {
         Task {
+            let fresh: ImportModel
             do {
                 let text = try await offMain { try Self.readText(url) }
                 let preview = try await vault.previewImport(text)
-                importing = ImportModel(file: url, preview: preview, vault: vault)
+                fresh = ImportModel(file: url, preview: preview, vault: vault)
             } catch {
                 // Shown in place of the lines: what was tried, and why it failed.
-                importing = ImportModel(
+                fresh = ImportModel(
                     file: url, preview: ImportPreview(format: .unknown, columns: [], rows: []), vault: vault,
                     error: error)
             }
+            // Locked, or busy with something else while the file was read:
+            // passwords in clear do not wait behind it.
+            if canImport { importing = fresh }
         }
     }
 
@@ -87,7 +92,7 @@ extension ManagerModel {
     }
 
     func cancelImport() {
-        importing = nil
+        if importing?.isImporting != true { importing = nil }
     }
 
     /// Writes the ticked lines, then says what was done and what is left

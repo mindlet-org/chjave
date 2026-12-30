@@ -76,6 +76,10 @@ extension Services {
         try await unlocked { try await vault.read(path) }
     }
 
+    func readAll(_ paths: [String]) async throws -> [EntryRead] {
+        try await unlocked { try await vault.readAll(paths) }
+    }
+
     func read(_ version: Version) async throws -> SecretData {
         try await unlocked { try await vault.read(version) }
     }

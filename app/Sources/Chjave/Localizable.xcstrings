@@ -2395,6 +2395,40 @@
         }
       }
     },
+    "error.notText.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ holds something that is not text."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ contient autre chose que du texte."
+          }
+        }
+      }
+    },
+    "error.notText.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written again from here, those bytes would be lost: nothing was changed. The pass command reads it as it is."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécrits d’ici, ces octets seraient perdus : rien n’a été modifié. La commande pass la lit telle quelle."
+          }
+        }
+      }
+    },
     "error.offline.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -3612,6 +3646,12 @@
         "en": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It only exists on this Mac. If it breaks or disappears, it is lost for good."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -3630,6 +3670,12 @@
         "fr": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Elle n’existe que sur ce Mac. S’il casse ou disparaît, elle est perdue pour de bon."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -4225,6 +4271,12 @@
         "en": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No entry to decrypt yet"
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -4243,6 +4295,12 @@
         "fr": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Aucune entrée à déchiffrer pour l’instant"
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -6265,13 +6323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "one single commit, already sent"
+            "value": "in a single commit"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "un seul commit, déjà envoyé"
+            "value": "en un seul commit"
           }
         }
       }
@@ -6439,6 +6497,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "fichier"
+          }
+        }
+      }
+    },
+    "import.format.apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Passwords"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe d’Apple"
           }
         }
       }
@@ -8120,7 +8195,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Put your finger to open."
+            "value": "Touch the sensor to open."
           }
         },
         "fr": {
@@ -9144,7 +9219,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vault"
+            "value": "Store"
           }
         },
         "fr": {
@@ -13497,6 +13572,12 @@
         "en": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "can decrypt its entries"
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -13515,6 +13596,12 @@
         "fr": {
           "variations": {
             "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "peuvent déchiffrer ses entrées"
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -15396,7 +15483,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@ ne pourra plus la lire."
+            "value": "Ne sera plus lisible par %(names)@."
           }
         }
       }

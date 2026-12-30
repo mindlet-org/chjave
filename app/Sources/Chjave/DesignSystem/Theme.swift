@@ -105,26 +105,6 @@ struct Tag: View {
     }
 }
 
-/// A thin bar that fills or empties: a countdown, a progress.
-struct ProgressBar: View {
-    /// From 0 to 1.
-    let fraction: Double
-    var color: Color = .ink
-    var track: Color = .hairline
-    var height: CGFloat = 4
-
-    var body: some View {
-        GeometryReader { area in
-            Rectangle()
-                .fill(color)
-                .frame(width: max(0, area.size.width * min(max(fraction, 0), 1)))
-        }
-        .frame(height: height)
-        .background(track)
-        .accessibilityHidden(true)
-    }
-}
-
 /// The 8 point square that says how the sync is doing, with its label.
 struct SyncIndicator: View {
     let badge: SyncBadge

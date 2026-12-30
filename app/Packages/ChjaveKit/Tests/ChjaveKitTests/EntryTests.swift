@@ -74,6 +74,13 @@ struct EntryTests {
         #expect(!draft.expiresIsInvalid)
     }
 
+    @Test func theSecondsOfACodeFollowTheClock() {
+        #expect(OtpCode.secondsLeft(at: Date(timeIntervalSince1970: 0)) == 30)
+        #expect(OtpCode.secondsLeft(at: Date(timeIntervalSince1970: 59)) == 1)
+        #expect(OtpCode.secondsLeft(of: 60, at: Date(timeIntervalSince1970: 59)) == 1)
+        #expect(OtpCode.secondsLeft(of: 0, at: Date(timeIntervalSince1970: 59)) == 1)
+    }
+
     @Test func favoritesGoByNameAndTheOthersByUse() {
         let entries: [Entry] = [
             .named("b", lastUsed: 3), .named("z", isFavorite: true), .named("a", lastUsed: 9),

@@ -64,6 +64,7 @@ final class FolderOverviewModel {
         // A store that cannot be read already says so elsewhere.
         guard let overview = try? await vault.overview(of: folder) else { return }
         let author = await vault.author()
+        guard !Task.isCancelled else { return }
 
         let accounts = overview.places.flatMap(\.accounts)
         keys = Array(overview.keys.prefix(Self.keyLimit))

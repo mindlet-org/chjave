@@ -25,7 +25,7 @@ struct AddSpaceSheet: View {
                 Text(.spaceWorking).font(Theme.sans(12)).foregroundStyle(Color.secondaryInk)
             }
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }.disabled(add.isWorking)
+            CancelButton(model: model)
             ActionButton(title: add.mode == .share ? .spaceShareConfirm : .spaceJoinConfirm, key: "⌘↵") { model.confirmAddSpace() }
                 .disabled(!add.canConfirm)
         }
@@ -296,7 +296,7 @@ struct InviteSheet: View {
                 .foregroundStyle(Color.secondaryInk)
                 .lineLimit(1)
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .spaceInvite, key: "↵") { model.confirmInvite() }.disabled(!invite.canConfirm)
         }
         .onAppear { focus = true }
@@ -329,7 +329,7 @@ struct LeaveSpaceSheet: View {
         } info: {
             EmptyView()
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }.disabled(leave.isWorking)
+            CancelButton(model: model)
             ActionButton(title: leave.canLeaveAnyway ? .spaceLeaveAnyway : .spaceLeave, kind: .danger, key: "⌘⌫") { model.confirmLeaveSpace() }.disabled(leave.isWorking)
         }
     }

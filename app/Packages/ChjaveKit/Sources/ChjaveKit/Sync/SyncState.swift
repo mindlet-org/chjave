@@ -70,6 +70,30 @@ public struct SyncNews: Equatable, Sendable {
     public let at = Date.now
 
     public var received: Int { commits.count }
+    /// What was read of these entries before is no longer true.
+    public var changedEntries: Set<String> { Set(commits.changedEntries) }
+    /// Some changes do not say which entries they touched: an import, or a
+    /// commit written by `pass` itself. Any entry may then have changed.
+    public var isVague: Bool {
+        commits.contains { [.imported, .other].contains(describeChange(commit: $0).kind) }
+    }
+
+    /// Whether what was read of an entry before may no longer be true.
+    public func mayConcern(_ path: String) -> Bool {
+        isVague || changedEntries.contains(path)
+    }
+}
+
+extension [Commit] {
+    /// The entries these changes are about, by the name they have after them.
+    public var changedEntries: [String] {
+        flatMap { describeChange(commit: $0).path.split(separator: ", ").map(String.init) }
+    }
+}
+
+extension [SpaceSync] {
+    /// The changes made elsewhere that a sync brought.
+    public var received: [Commit] { flatMap { $0.report?.received ?? [] } }
 }
 
 extension [Space] {

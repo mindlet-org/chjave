@@ -91,6 +91,9 @@ final class HistoryModel {
 
     var isCurrent: Bool { selection == 0 }
 
+    /// Reading the versions, or decrypting the one looked at.
+    var isWorking: Bool { isLoading || (selected != nil && state == .loading) }
+
     func isMine(_ version: Version) -> Bool { version.commit.author == author }
 
     func select(_ index: Int) {

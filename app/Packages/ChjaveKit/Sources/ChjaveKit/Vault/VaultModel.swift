@@ -38,8 +38,9 @@ open class VaultModel {
     public private(set) var spaceKeys: [String: SpaceKeys] = [:]
     /// The spaces the person has on another device and not here.
     public private(set) var absentSpaces: [String] = []
-    /// Goes up when the names changed, and each time everything was read
-    /// again: what shows more, such as who can read a folder, follows it.
+    /// Goes up when the names changed, after each change made here, and each
+    /// time everything was read again: what shows more, such as who can read a
+    /// folder, or its last change, follows it.
     public private(set) var revision = 0
 
     public internal(set) var isSyncing = false
@@ -106,9 +107,15 @@ open class VaultModel {
         if await readNames() { revision += 1 }
     }
 
+    /// The same after a change made here, which the names may not show: a new
+    /// password.
+    final func refreshAfterChange() async {
+        _ = await readNames()
+        revision += 1
+    }
+
     /// True when something changed.
     private func readNames() async -> Bool {
-        defer { if !isLoaded { isLoaded = true } }
         readings.asked += 1
         let reading = readings.asked
         do {
@@ -116,12 +123,14 @@ open class VaultModel {
             let (entries, lists) = try await offMain { (try vault.entries(), (try? vault.sharedFolders()) ?? []) }
             guard self.vault === vault, reading > readings.shown else { return false }
             readings.shown = reading
+            defer { if !isLoaded { isLoaded = true } }
             if failure != nil { failure = nil }
             return show(
                 entries, Dictionary(lists.map { ($0.folder, Int($0.keys)) }, uniquingKeysWith: { first, _ in first }))
         } catch {
             guard reading > readings.shown else { return false }
             readings.shown = reading
+            defer { if !isLoaded { isLoaded = true } }
             failure = error as? VaultError
             return show([], [:])
         }
@@ -180,6 +189,13 @@ open class VaultModel {
         try await withVault { try $0.read(path: path) }
     }
 
+    /// Decrypts several entries, side by side once the key is open. One that
+    /// cannot be read says why, and the others are there all the same. Fails
+    /// when the key stays locked.
+    public final func readAll(_ paths: [String]) async throws -> [EntryRead] {
+        try await withVault { try $0.readAll(paths: paths) }
+    }
+
     /// What `folder` holds, from what is known of its entries.
     public final func overview(of folder: String) async throws -> FolderOverview {
         try await withVault { try $0.folderOverview(folder: folder) }
@@ -220,16 +236,15 @@ open class VaultModel {
     /// store itself. A folder ends where a space begins: the space has its own
     /// block.
     public final func entries(in folder: String) -> [Entry] {
-        let isInside = { (path: String) in folder.isEmpty || FolderTree.contains(folder, path) }
-        let spaces = sharedSpaces.filter { isInside($0) && $0 != folder }
+        let spaces = sharedSpaces.filter { FolderTree.covers(folder, $0) && $0 != folder }
         return entries.filter { entry in
-            isInside(entry.folder) && !spaces.contains { FolderTree.contains($0, entry.folder) }
+            FolderTree.covers(folder, entry.folder) && !spaces.contains { FolderTree.contains($0, entry.folder) }
         }
     }
 
     /// How many entries a folder holds, those of its subfolders included.
     public final func entryCount(in folder: String) -> Int {
-        entries.count { FolderTree.contains(folder, $0.folder) }
+        entries.count { FolderTree.covers(folder, $0.folder) }
     }
 
     /// True when `path` is an entry, or a folder that holds some.

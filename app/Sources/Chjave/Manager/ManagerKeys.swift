@@ -199,7 +199,7 @@ extension ManagerModel {
     /// `⌘↵` only once the box is ticked: `↵` alone does nothing.
     private func handleAddPerson(_ stroke: KeyStroke, _ add: AddPersonModel) -> Bool {
         switch stroke {
-        case KeyStroke(key: .escape): if add.step != .working { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter): break
         case .command("o") where add.step == .key: chooseKeyFile()
         case .command("v") where add.step == .key: add.readClipboard()
@@ -236,7 +236,7 @@ extension ManagerModel {
     /// Same rule as deleting: `⌘⌫` confirms, `↵` does nothing.
     private func handleRemovePerson(_ stroke: KeyStroke, _ remove: RemovePersonModel) -> Bool {
         switch stroke {
-        case KeyStroke(key: .escape): if !remove.isWorking { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter): break
         case KeyStroke(key: .delete, command: true): confirmRemovePerson()
         // Two columns: ↑↓ change row, ←→ change column.
@@ -254,7 +254,7 @@ extension ManagerModel {
     private func handleMoveFolder(_ stroke: KeyStroke) -> Bool {
         guard case .moveFolder(let move) = sheet else { return false }
         switch stroke {
-        case KeyStroke(key: .escape): if !move.isWorking { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter), KeyStroke(key: .enter, command: true): confirmMoveFolder()
         case KeyStroke(key: .tab): if let first = move.completions.first { move.complete(with: first) }
         default: return false
@@ -264,7 +264,7 @@ extension ManagerModel {
 
     private func handleAddSpace(_ stroke: KeyStroke, _ add: AddSpaceModel) -> Bool {
         switch stroke {
-        case KeyStroke(key: .escape): if !add.isWorking { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         // A space is made on purpose: `↵` alone does nothing.
         case KeyStroke(key: .enter): break
         case KeyStroke(key: .enter, command: true): confirmAddSpace()
@@ -275,7 +275,7 @@ extension ManagerModel {
 
     private func handleInvite(_ stroke: KeyStroke, _ invite: InviteModel) -> Bool {
         switch stroke {
-        case KeyStroke(key: .escape): if !invite.isWorking { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter), KeyStroke(key: .enter, command: true): confirmInvite()
         default: return false
         }
@@ -284,7 +284,7 @@ extension ManagerModel {
 
     private func handleLeaveSpace(_ stroke: KeyStroke, _ leave: LeaveSpaceModel) -> Bool {
         switch stroke {
-        case KeyStroke(key: .escape): if !leave.isWorking { closeSheet() }
+        case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter): break
         case KeyStroke(key: .delete, command: true): confirmLeaveSpace()
         default: return false

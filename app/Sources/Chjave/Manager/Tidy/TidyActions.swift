@@ -76,8 +76,9 @@ extension ManagerModel {
             do {
                 try await vault.move(line.move.from, to: line.move.to)
                 tidy.set(.done, at: index)
-                // The entry on screen follows its move.
-                if wasSelected { select(line.move.to) }
+                // The entry on screen follows its move, if its list still has it.
+                entriesChanged()
+                if wasSelected, entryRows.contains(where: { $0.path == line.move.to }) { select(line.move.to) }
             } catch {
                 tidy.set(.failed(String(localized: Failure(error).title)), at: index)
             }

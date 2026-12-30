@@ -67,7 +67,7 @@ struct EntryListView: View {
         case .otp: Text(.sidebarOtp)
         case .dev: Text(.sidebarDev)
         case .recents: Text(.sidebarRecents)
-        case .folder(let folder): Text(verbatim: FolderTree.name(of: folder))
+        case .folder(let folder): Text(verbatim: ManagerModel.title(of: FolderTree.name(of: folder)))
         }
     }
 
@@ -247,8 +247,7 @@ private struct ManagerEntryRow: View {
             .lineLimit(1)
             Spacer(minLength: 8)
             if model.section == .otp {
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    let code = model.code(for: entry.path, at: timeline.date)
+                LiveCode(address: model.facts[entry.path]?.otpUri) { code in
                     Text(verbatim: code?.spaced ?? "··· ···")
                         .font(Theme.mono(15))
                         .monospacedDigit()
@@ -305,6 +304,7 @@ private struct ManagerEntryRow: View {
                 }
                 .buttonStyle(PressedStyle())
                 .help(Text(entry.isFavorite ? .favoritesRemove : .favoritesAdd))
+                .accessibilityLabel(Text(entry.isFavorite ? .favoritesRemove : .favoritesAdd))
             } else {
                 Icon(entry.isDevSecret ? .Icons.terminal : .Icons.user, size: 13)
                     .accessibilityLabel(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
@@ -319,13 +319,13 @@ private struct ManagerEntryRow: View {
 /// two-factor view.
 private struct CodesClock: View {
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let remaining = 30 - Int(timeline.date.timeIntervalSince1970) % 30
+        CodeSeconds { left in
             VStack(alignment: .leading, spacing: 6) {
-                SystemLabel(.listCodesChange(seconds: remaining), color: .ink).frame(height: 20)
-                ProgressBar(fraction: Double(remaining) / 30, height: 3)
+                SystemLabel(.listCodesChange(seconds: left), color: .ink).frame(height: 20)
+                ProgressBar(fraction: Double(left) / 30).frame(height: 3)
             }
         }
+        .frame(height: 29)
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 5)

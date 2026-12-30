@@ -107,7 +107,13 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         window.onKey = { [model] stroke in model.handle(stroke) }
         // A picture of a QR code, pasted into a form.
         window.onRawKey = { [model] event in model.pasteQrKey(event) }
-        window.contentView = NSHostingView(rootView: ManagerView(model: model))
+        let content = NSHostingView(rootView: ManagerView(model: model))
+        // The window has the size the person gives it. Left to itself, SwiftUI
+        // would measure every view of the window again at each change, for the
+        // least and the most it could take.
+        content.sizingOptions = []
+        window.contentMinSize = ManagerView.minSize
+        window.contentView = content
         model.files.previewer.join(window)
         window.setContentSize(NSSize(width: 1180, height: 721))
         window.center()

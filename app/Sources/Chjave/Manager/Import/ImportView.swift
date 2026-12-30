@@ -153,7 +153,7 @@ struct ImportView: View {
     private var foot: some View {
         HStack(spacing: 10) {
             KeyHint(key: "↑↓", action: .footerBrowse)
-            KeyHint(key: "ESPACE", action: .importKeyTick)
+            KeyHint(key: String(localized: .keySpace).uppercased(), action: .importKeyTick)
             KeyHint(key: "⌘1…4", action: .importKeyFolder)
             Spacer(minLength: 10)
             SystemLabel(verbatim: counts, color: .ink)
@@ -181,7 +181,7 @@ struct ImportView: View {
 
     static func formatName(_ format: ImportFormat) -> String {
         switch format {
-        case .apple: "Apple Mots de passe"
+        case .apple: String(localized: .importFormatApple)
         case .bitwarden: "Bitwarden"
         case .onePassword: "1Password"
         case .chrome: "Chrome"
@@ -288,6 +288,7 @@ private struct ImportLineRow: View {
         }
         .buttonStyle(PressedStyle())
         .disabled(!line.canImport)
+        .accessibilityLabel(Text(verbatim: line.name))
         .accessibilityAddTraits(line.isOn ? .isSelected : [])
     }
 

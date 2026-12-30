@@ -31,6 +31,14 @@ struct FolderTreeTests {
         #expect(!FolderTree.contains("vela", "velax/clients"))
     }
 
+    @Test func theStoreItselfCoversEveryFolder() {
+        #expect(FolderTree.covers("", "vela/clients"))
+        #expect(FolderTree.covers("", ""))
+        #expect(FolderTree.covers("vela", "vela/clients"))
+        #expect(!FolderTree.covers("vela", ""))
+        #expect(!FolderTree.covers("vela", "velax"))
+    }
+
     @Test(arguments: [("a/b/c", "a/b", "c"), ("a", "", "a"), ("", "", "")])
     func aPathSplitsAndJoins(path: String, parent: String, name: String) {
         #expect(FolderTree.parent(of: path) == parent)

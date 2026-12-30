@@ -87,7 +87,7 @@ struct NewEntrySheet: View {
                 }
             }
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(
                 title: new.trimmedPath.isEmpty ? .newCreateEmpty : .newCreate(path: new.trimmedPath), key: "⌘↵"
             ) { model.create() }

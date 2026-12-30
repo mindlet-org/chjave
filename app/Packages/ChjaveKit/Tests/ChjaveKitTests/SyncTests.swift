@@ -92,6 +92,21 @@ struct SyncStateTests {
         #expect([SyncActivity.offline, .failed(.NoRemote)].worst == .failed(.NoRemote))
         #expect([SyncActivity]().worst == .idle)
     }
+
+    @Test func newsNamesTheEntriesThatChanged() {
+        let news = SyncNews(commits: [
+            .said("Edit site: password", in: "vela"), .said("Edit vela/site: password"), .said("Rename mail to post"),
+        ])
+        #expect(news.changedEntries == ["vela/site", "post"])
+        #expect(news.mayConcern("vela/site"))
+        #expect(!news.mayConcern("bank"))
+    }
+
+    @Test func aChangeThatNamesNoEntryMayConcernAnyOfThem() {
+        // What `pass edit` writes, and an import.
+        #expect(SyncNews(commits: [.said("Edit password for bank using vim.")]).mayConcern("bank"))
+        #expect(SyncNews(commits: [.said("Import 38 entries")]).mayConcern("bank"))
+    }
 }
 
 struct JournalTests {

@@ -10,9 +10,6 @@ struct FolderView: View {
 
     var body: some View {
         ScrollViewReader { column($0) }
-            // Opened, renamed, received: what the folder holds is read again.
-            .onChange(of: model.vault.entries) { Task { await folder.overview.load() } }
-            .onChange(of: model.vault.syncStatus?.lastSync) { Task { await folder.overview.load() } }
     }
 
     /// Marks the very top of what scrolls.

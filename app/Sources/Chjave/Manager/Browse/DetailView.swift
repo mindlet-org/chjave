@@ -82,11 +82,8 @@ struct DetailView: View {
             } else {
                 account(secret)
             }
-            if secret.otpUri?.nonBlank != nil {
-                // Redrawn every second: the code and its countdown are live.
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    OtpBlock(code: OtpCode.from(secret.otpUri, at: timeline.date)) { model.copyCode() }
-                }
+            if let address = secret.otpUri?.nonBlank {
+                OtpBlock(address: address) { model.copyCode() }
                 Rule()
             }
             FieldRow(label: .detailNotes) {
@@ -186,39 +183,40 @@ struct DetailView: View {
     }
 
     private func password(_ secret: SecretData) -> some View {
-        // While in clear, the label counts down to the moment it masks itself.
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let remaining = detail.reveal.until.map { max(Int($0.timeIntervalSince(timeline.date).rounded(.up)), 0) }
-            FieldRow {
-                HStack(spacing: 6) {
-                    SystemLabel(secret.isDevSecret ? .detailValue : .detailPassword)
-                    if let remaining { SystemLabel(.detailPasswordClear(seconds: remaining), color: .ink) }
+        FieldRow {
+            HStack(spacing: 6) {
+                SystemLabel(secret.isDevSecret ? .detailValue : .detailPassword)
+                // While in clear, it counts down to the moment it masks itself.
+                if let until = detail.reveal.until {
+                    TimelineView(.countdown(to: until)) { timeline in
+                        SystemLabel(.detailPasswordClear(seconds: until.secondsLeft(at: timeline.date)), color: .ink)
+                    }
                 }
-            } value: {
-                if remaining != nil {
-                    Text(verbatim: secret.password)
-                        .font(Theme.mono(15))
-                        .foregroundStyle(Color.ink)
-                        .textSelection(.enabled)
-                        .lineLimit(2)
-                        .frame(minHeight: 22)
-                } else {
-                    Text(verbatim: String(repeating: "•", count: 12))
-                        .font(Theme.sans(18))
-                        .kerning(2.5)
-                        .lineLimit(1)
-                        .foregroundStyle(Color.ink)
-                        .frame(height: 22)
-                        .accessibilityLabel(Text(.detailPassword))
-                }
-            } actions: {
-                HStack(spacing: 18) {
-                    RowAction(
-                        label: remaining == nil ? .detailReveal : .detailHide, key: "⌘R",
-                        icon: remaining == nil ? .Icons.eye : .Icons.eyeoff
-                    ) { detail.toggleReveal() }
-                    RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyPassword() }
-                }
+            }
+        } value: {
+            if detail.reveal.isOn {
+                Text(verbatim: secret.password)
+                    .font(Theme.mono(15))
+                    .foregroundStyle(Color.ink)
+                    .textSelection(.enabled)
+                    .lineLimit(2)
+                    .frame(minHeight: 22)
+            } else {
+                Text(verbatim: String(repeating: "•", count: 12))
+                    .font(Theme.sans(18))
+                    .kerning(2.5)
+                    .lineLimit(1)
+                    .foregroundStyle(Color.ink)
+                    .frame(height: 22)
+                    .accessibilityLabel(Text(.detailPassword))
+            }
+        } actions: {
+            HStack(spacing: 18) {
+                RowAction(
+                    label: detail.reveal.isOn ? .detailHide : .detailReveal, key: "⌘R",
+                    icon: detail.reveal.isOn ? .Icons.eyeoff : .Icons.eye
+                ) { detail.toggleReveal() }
+                RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyPassword() }
             }
         }
     }
@@ -241,7 +239,7 @@ private struct ExpiryValue: View {
 
     var body: some View {
         // Redrawn each minute: a detail left open past midnight stays right.
-        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+        TimelineView(.clock(every: 60)) { timeline in
             let expiry = Expiry(expires, now: timeline.date)
             HStack(spacing: 8) {
                 Text(verbatim: Formats.expiryDay(expires)).foregroundStyle(Color.ink)
@@ -347,27 +345,34 @@ extension FieldRow where Label == SystemLabel {
 
 /// The two-factor code, large: the one field people read and type by hand.
 private struct OtpBlock: View {
-    let code: OtpCode?
+    let address: String
     let copy: () -> Void
 
     var body: some View {
+        // Nil for an address that gives no code: nothing counts down then.
+        let period = OtpCode.from(address)?.period
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     SystemLabel(.detailOtp)
-                    Spacer()
-                    if let code { SystemLabel(.detailOtpChanges(seconds: Int(code.remaining))) }
+                    if let period {
+                        CodeSeconds(period: period, alignment: .trailing) { SystemLabel(.detailOtpChanges(seconds: $0)) }
+                    }
                 }
                 .frame(height: 16)
-                Text(verbatim: code?.spaced ?? "")
-                    .font(Theme.mono(34))
-                    .kerning(0.68)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.ink)
-                    .textSelection(.enabled)
-                    .frame(height: 41)
-                    .padding(.bottom, 2)
-                ProgressBar(fraction: code.map { Double($0.remaining) / Double(max($0.period, 1)) } ?? 0)
+                LiveCode(address: address) { code in
+                    Text(verbatim: code?.spaced ?? "")
+                        .font(Theme.mono(34))
+                        .kerning(0.68)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.ink)
+                        .textSelection(.enabled)
+                        .frame(height: 41)
+                        .padding(.bottom, 2)
+                }
+                if let period {
+                    CodeSeconds(period: period) { ProgressBar(fraction: Double($0) / Double(max(period, 1))) }.frame(height: 4)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             RowAction(label: .detailCopy, key: "⌘↵", icon: .Icons.copy, action: copy)

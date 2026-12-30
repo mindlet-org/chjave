@@ -63,7 +63,7 @@ extension ManagerModel {
         guard case .file(.add(let add)) = sheet, add.canAdd else { return }
         Task {
             let isDone = await add.work.completes { try await vault.addFiles(add.toAdd, to: add.path) }
-            if isDone, case .file(.add) = sheet { sheet = nil }
+            if isDone { closeSheet(after: add.work) }
             await files.load(add.path)
             // Someone may have taken the name meanwhile: ask again.
             if !isDone { add.taken = files.files.map(\.name) }
@@ -85,7 +85,7 @@ extension ManagerModel {
                 try await vault.renameFile(rename.name, of: rename.path, to: rename.newName)
             }
             guard isDone else { return }
-            if case .file(.rename) = sheet { sheet = nil }
+            closeSheet(after: rename.work)
             await files.load(rename.path)
             let name = suggestedFileName(name: rename.newName)
             if files.selection == nil, files.files.contains(where: { $0.name == name }) { files.select(name) }
@@ -103,7 +103,7 @@ extension ManagerModel {
         let next = files.files.map(\.name).neighbour(of: delete.name)
         Task {
             guard await delete.work.completes({ try await vault.removeFile(delete.name, of: delete.path) }) else { return }
-            if case .file(.delete) = sheet { sheet = nil }
+            closeSheet(after: delete.work)
             await files.load(delete.path)
             if files.entry == delete.path { files.select(next) }
         }
@@ -124,7 +124,7 @@ extension ManagerModel {
     /// `⌘⌫` deletes, as for an entry; `↵` does not.
     func handleFileSheet(_ stroke: KeyStroke, _ file: FileSheet) -> Bool {
         switch (stroke, file) {
-        case (KeyStroke(key: .escape), _): if !file.isWorking { closeSheet() }
+        case (KeyStroke(key: .escape), _): closeSheet()
         case (KeyStroke(key: .enter), .add), (KeyStroke(key: .enter, command: true), .add): confirmAddFiles()
         case (KeyStroke(key: .enter), .rename), (KeyStroke(key: .enter, command: true), .rename): confirmRenameFile()
         case (KeyStroke(key: .enter), .delete): break
@@ -141,11 +141,11 @@ enum FileSheet {
     case rename(RenameFileModel)
     case delete(DeleteFileModel)
 
-    @MainActor var isWorking: Bool {
+    @MainActor var work: Work {
         switch self {
-        case .add(let add): add.isWorking
-        case .rename(let rename): rename.isWorking
-        case .delete(let delete): delete.isWorking
+        case .add(let add): add.work
+        case .rename(let rename): rename.work
+        case .delete(let delete): delete.work
         }
     }
 }

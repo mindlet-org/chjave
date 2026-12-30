@@ -7,9 +7,14 @@ import Observation
 /// is unlocked: enough to label a line and compute a code, never the
 /// password. Forgotten as soon as Chjave locks.
 struct EntryFacts: Equatable {
-    var username: String?
+    let username: String?
     /// The `otpauth://` address two-factor codes are computed from.
-    var otpUri: String?
+    let otpUri: String?
+
+    init(_ secret: SecretData) {
+        username = secret.username?.nonBlank
+        otpUri = secret.otpUri?.nonBlank
+    }
 }
 
 /// What the main window holds: which screen it is on, which part of the
@@ -59,7 +64,7 @@ final class ManagerModel {
     /// A decision that blocks the window until it is taken.
     enum Sheet {
         case new(NewEntryModel)
-        case delete(Entry)
+        case delete(DeleteEntryModel)
         case restore(HistoryModel)
         case conflict(ConflictModel)
         case imported(ImportDone)
@@ -71,6 +76,25 @@ final class ManagerModel {
         case invite(InviteModel)
         case leaveSpace(LeaveSpaceModel)
         case file(FileSheet)
+
+        /// What the sheet was opened to do. Nil for those that only show, or
+        /// that have several things to do.
+        @MainActor var work: Work? {
+            switch self {
+            case .new(let new): new.saving
+            case .delete(let delete): delete.work
+            case .restore(let history): history.restoring
+            case .conflict(let conflict): conflict.saving
+            case .addPerson(let add): add.work
+            case .removePerson(let remove): remove.work
+            case .moveFolder(let move): move.work
+            case .addSpace(let add): add.work
+            case .invite(let invite): invite.work
+            case .leaveSpace(let leave): leave.work
+            case .file(let file): file.work
+            case .imported, .tidy: nil
+            }
+        }
 
         /// The sheet left the screen: what it was still reading stops.
         @MainActor func close() {
@@ -104,9 +128,15 @@ final class ManagerModel {
 
     /// The folders unfolded in the sidebar, kept between launches.
     private(set) var openFolders: Set<String> {
-        didSet { services.settings.defaults.set(openFolders.sorted(), forKey: Self.openFoldersKey) }
+        didSet {
+            services.settings.defaults.set(openFolders.sorted(), forKey: Self.openFoldersKey)
+            spaceBlocks = makeSpaceBlocks()
+        }
     }
     private static let openFoldersKey = "sidebar.openFolders"
+    /// The folders in sight, block by block. Worked out when they change, not
+    /// each time the sidebar is drawn.
+    private(set) var spaceBlocks: [SpaceBlock] = []
 
     /// What was typed in the filter field.
     var filter = "" {
@@ -151,6 +181,12 @@ final class ManagerModel {
     private(set) var codesFailure: Failure?
     private(set) var isLoadingCodes = false
     private var codes: Task<Void, Never>?
+    /// How many entries are decrypted at a time for their codes: the first
+    /// ones show while the others come.
+    private static let codesAtOnce = 24
+    @ObservationIgnored private let finder = EntrySearch()
+    /// The names at the last analysis of the list: see `entriesChanged`.
+    @ObservationIgnored private var knownPaths: Set<String> = []
 
     #if DEBUG
         /// Lets a script show a screen the sandbox cannot reach (locked).
@@ -202,18 +238,32 @@ final class ManagerModel {
         // itself, the locked screen stays behind it.
         unlockIsWanted = true
         Task {
+            async let store: Void = readStore()
             await setup.refresh()
-            if vault.isLoaded { await vault.catchUp() } else { await vault.reload() }
-            if section == .sync { await journal.refresh() }
+            // The finger is asked for while the store is being read.
             unlockIfWanted()
+            await store
+            openAwaitedEntry()
+            if section == .sync { await journal.refresh() }
         }
+    }
+
+    private func readStore() async {
+        if vault.isLoaded { await vault.catchUp() } else { await vault.reload() }
     }
 
     /// Opens the sheet for a new entry now, or as soon as the entries are
     /// on screen: at launch the store is still being read, and a locked
     /// window waits for the finger first.
     func newEntryWhenReady(named name: String) {
-        if screen == .main { newEntry(named: name) } else { awaitedNewEntry = name }
+        awaitedNewEntry = name
+        openAwaitedEntry()
+    }
+
+    private func openAwaitedEntry() {
+        guard screen == .main, vault.isLoaded, let name = awaitedNewEntry else { return }
+        awaitedNewEntry = nil
+        newEntry(named: name)
     }
 
     /// The window got the keyboard, or lost it.
@@ -234,7 +284,24 @@ final class ManagerModel {
 
     /// The vault read the store again: the list follows.
     func entriesChanged() {
+        spaceBlocks = makeSpaceBlocks()
         rebuild()
+        // An entry used or pinned changes the list, and nothing the health
+        // looks at.
+        let paths = Set(vault.entries.map(\.path))
+        if paths != knownPaths {
+            knownPaths = paths
+            health.markStale()
+        }
+    }
+
+    /// A sync brought changes made elsewhere: what was read of those entries
+    /// before is no longer true.
+    func newsArrived() {
+        guard let news = vault.news else { return }
+        if news.isVague { facts = [:] } else { for path in news.changedEntries { facts[path] = nil } }
+        if let shown = detail.entry?.path, news.mayConcern(shown) { detail.reload() }
+        if section == .otp, screen == .main { loadCodes() }
         health.markStale()
     }
 
@@ -243,12 +310,11 @@ final class ManagerModel {
     func screenChanged() {
         switch screen {
         case .main:
+            // The list may have changed behind the locked screen.
+            rebuild()
             detail.show(selectedEntry)
             if section == .otp { loadCodes() }
-            if let name = awaitedNewEntry {
-                awaitedNewEntry = nil
-                newEntry(named: name)
-            }
+            openAwaitedEntry()
         case .locked:
             forgetSecrets()
             unlockIfWanted()
@@ -260,8 +326,12 @@ final class ManagerModel {
     func resignedKey() {
         detail.reveal.hide()
         history?.reveal.hide()
-        if case .conflict(let conflict) = sheet { conflict.reveal.hide() }
         form?.password.isRevealed = false
+        switch sheet {
+        case .new(let new): new.password.isRevealed = false
+        case .conflict(let conflict): conflict.reveal.hide()
+        default: break
+        }
     }
 
     /// Unlocks, from the locked screen. The system shows its own dialog.
@@ -303,6 +373,7 @@ final class ManagerModel {
         guard path != selection else { return }
         selection = path
         form = nil
+        history = nil
         detail.show(screen == .main ? selectedEntry : nil)
     }
 
@@ -407,7 +478,7 @@ final class ManagerModel {
 
     private func rebuild() {
         // A folder that lost its last entry no longer exists. A space does.
-        if case .folder(let folder) = section, vault.isLoaded, vault.entries(in: folder).isEmpty,
+        if form == nil, case .folder(let folder) = section, vault.isLoaded, vault.entries(in: folder).isEmpty,
             folder.isEmpty ? vault.sharedSpaces.isEmpty : !vault.sharedSpaces.contains(folder)
         {
             section = .all
@@ -415,6 +486,8 @@ final class ManagerModel {
         }
         let fresh = makeRows()
         if fresh != rows { rows = fresh }
+        // What is being typed stays on screen, even when its entry goes away.
+        guard form == nil else { return }
 
         // The folder itself is on screen: no entry is selected.
         if folderDetail != nil, filter.isEmpty {
@@ -427,7 +500,7 @@ final class ManagerModel {
     /// The lines of the section, or those the filter keeps.
     private func makeRows() -> [ListRow] {
         let entries = sectionEntries
-        if !filter.isEmpty { return searchEntries(entries: entries, query: filter).map { .entry($0.entry) } }
+        if !filter.isEmpty { return finder.hits(in: entries, for: filter).map { .entry($0.entry) } }
         // Of the whole store, the favorites come before, and only there.
         if let top = sectionFolder {
             return ListRow.byFolder(entries, under: top, pinned: section == .all ? entries.favorites : [])
@@ -451,6 +524,11 @@ final class ManagerModel {
 
     // MARK: Decrypting
 
+    /// True while something on screen waits for it: the footer says so.
+    var isDecrypting: Bool {
+        detail.state == .loading || files.isWorking || isLoadingCodes || history?.isWorking == true
+    }
+
     /// Decrypts an entry, once Chjave is unlocked, and remembers what its
     /// line in the list can show.
     func read(_ path: String) async throws -> SecretData {
@@ -470,12 +548,9 @@ final class ManagerModel {
             setup.noteLock(in: error)
             throw error
         }
-        facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
+        facts[path] = EntryFacts(secret)
         return secret
     }
-
-    /// The two-factor code of an entry at `date`, once its setup is known.
-    func code(for path: String, at date: Date) -> OtpCode? { OtpCode.from(facts[path]?.otpUri, at: date) }
 
     /// Reads the two-factor setup of every entry that may have one.
     ///
@@ -485,22 +560,46 @@ final class ManagerModel {
     private func loadCodes() {
         stopLoadingCodes()
         codesFailure = nil
-        let unknown = vault.entries.filter { $0.hasOtp != false && facts[$0.path] == nil }
+        let unknown = vault.entries.filter { $0.hasOtp != false && facts[$0.path] == nil }.map(\.path)
         guard !unknown.isEmpty else { return }
         isLoadingCodes = true
         codes = Task {
-            do {
-                for entry in unknown where !Task.isCancelled { _ = try await learn(from: entry.path) }
-            } catch is Locked {
-            } catch {
-                if !Task.isCancelled { codesFailure = Failure(error) }
+            for start in stride(from: 0, to: unknown.count, by: Self.codesAtOnce) {
+                let isDone = await loadCodes(of: Array(unknown[start...].prefix(Self.codesAtOnce)))
+                // Stopped, or asked again: another reading says when it is done.
+                guard !Task.isCancelled else { return }
+                guard isDone else { break }
+                // The core now knows which of them have a code.
+                await vault.refresh()
+                guard !Task.isCancelled else { return }
             }
-            // Stopped, or asked again: another reading says when it is done.
-            guard !Task.isCancelled else { return }
             isLoadingCodes = false
-            // The core now knows which entries have a code.
-            await vault.refresh()
         }
+    }
+
+    /// Reads a few entries together. One that cannot be read does not hide the
+    /// codes of the others. False when none can be.
+    private func loadCodes(of paths: [String]) async -> Bool {
+        do {
+            let read = try await services.readAll(paths)
+            guard !Task.isCancelled else { return false }
+            var facts = facts
+            for entry in read {
+                if let secret = entry.secret { facts[entry.path] = EntryFacts(secret) }
+                if let failure = entry.failure {
+                    setup.noteLock(in: failure)
+                    if codesFailure == nil { codesFailure = Failure(failure) }
+                }
+            }
+            self.facts = facts
+            return true
+        } catch is Locked {
+        } catch {
+            guard !Task.isCancelled else { return false }
+            setup.noteLock(in: error)
+            codesFailure = Failure(error)
+        }
+        return false
     }
 
     private func stopLoadingCodes() {
