@@ -20,6 +20,7 @@ final class FolderModel {
     private(set) var membersFailure: Failure?
     /// Where `↑↓` went last. The line may be gone since: see `selectedLine`.
     private var cursor: FolderLine?
+    private var reading: Task<Void, Never>?
 
     private let vault: VaultModel
 
@@ -29,26 +30,34 @@ final class FolderModel {
         overview = FolderOverviewModel(folder: folder, vault: vault)
     }
 
-    /// Reads what the folder holds, asks GnuPG about each of its keys, and
-    /// GitHub who reaches it.
-    func load() async {
-        await refresh()
-        await loadMembers()
+    /// The folder comes on screen: reads what it holds, asks GnuPG about each
+    /// of its keys, and GitHub who reaches it.
+    func open() {
+        storeChanged()
+        Task { await loadMembers() }
     }
 
-    /// The same without the network, after a change in the store.
-    func refresh() async {
-        await overview.load()
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            sharing = try await vault.sharing(of: folder)
-            failure = nil
-        } catch {
-            failure = Failure(error)
+    /// Something changed in the store: reads it again, without the network.
+    /// Asked again before it ended, it starts over.
+    func storeChanged() {
+        reading?.cancel()
+        reading = Task {
+            await overview.load()
+            guard !Task.isCancelled else { return }
+            isLoading = true
+            do {
+                let sharing = try await vault.sharing(of: folder)
+                guard !Task.isCancelled else { return }
+                self.sharing = sharing
+                failure = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                failure = Failure(error)
+            }
+            isLoading = false
+            // Someone invited may have come since.
+            if members.contains(where: \.isPending) { await loadMembers() }
         }
-        // Someone invited may have come since.
-        if members.contains(where: \.isPending) { await loadMembers() }
     }
 
     /// Asks GitHub who can reach the repository. Uses the network.
@@ -293,10 +302,9 @@ final class RemovePersonModel: SheetModel {
 
     /// Reads where each password is used. Never the password itself.
     private func loadWebsites() async {
-        for entry in entries where !Task.isCancelled {
-            guard let secret = try? await services.read(entry.path) else { return }
-            if let url = secret.url?.nonBlank { websites[entry.path] = Formats.host(url) }
-        }
+        guard let read = try? await services.readAll(entries.map(\.path)), !Task.isCancelled else { return }
+        let addresses = read.compactMap { entry in entry.secret?.url?.nonBlank.map { (entry.path, Formats.host($0)) } }
+        websites = Dictionary(addresses, uniquingKeysWith: { first, _ in first })
     }
 
     /// Asks GitHub who can reach the space. The only one there is chosen.

@@ -21,6 +21,8 @@ mod edit;
 mod file;
 #[path = "cli/log.rs"]
 mod log;
+#[path = "cli/mcp.rs"]
+mod mcp;
 #[path = "cli/mv.rs"]
 mod mv;
 #[path = "cli/people.rs"]
@@ -1146,10 +1148,95 @@ fn a_key_file_lives_as_long_as_the_program() {
     assert!(!path.exists(), "the key file was left behind");
     assert!(!path.parent().unwrap().parent().unwrap().exists());
 
+    // A key that is not text arrives whole too.
+    let bytes = b"\x30\x82\xff\x00\xfe key";
+    let recipient = fs::read_to_string(sandbox.path("store/.gpg-id")).unwrap();
+    fs::write(sandbox.path("binary"), bytes).unwrap();
+    let encrypted = sandbox
+        .isolated("gpg")
+        .args(["--batch", "--trust-model", "always", "--recipient"])
+        .arg(recipient.trim())
+        .arg("--output")
+        .arg(sandbox.path("store/binary.gpg"))
+        .arg("--encrypt")
+        .arg(sandbox.path("binary"))
+        .status()
+        .unwrap();
+    assert!(encrypted.success());
+    let binary = sandbox.project("KEY_PATH=chjave://binary?file\n");
+    let same = sandbox.path("binary");
+    let script = format!("cmp \"$KEY_PATH\" '{}'", same.display());
+    let run = sandbox.run_in(&binary, &["run", "--", "sh", "-c", &script]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+
     // A shell would keep the file forever: `env` refuses it.
     let env = sandbox.run_in(&project, &["env"]);
     assert_eq!(env.code, 1);
     assert!(env.err.contains("chjave run"), "{}", env.err);
+}
+
+/// Whatever Chjave is told, the key files go, and the program is told too.
+#[cfg(unix)]
+#[test]
+fn a_signal_reaches_the_program_and_the_key_file_goes() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_dev("key", "secret", &[]);
+    let project = sandbox.project("KEY_PATH=chjave://key?file\n");
+    let temporary = sandbox.path("tmp");
+    fs::create_dir(&temporary).unwrap();
+    for (signal, code) in [("TERM", 128 + 15), ("HUP", 128 + 1), ("USR1", 9)] {
+        let ready = sandbox.path(&format!("ready-{signal}"));
+        let script = format!(
+            "trap 'exit 9' USR1; touch '{}'; while :; do sleep 0.05; done",
+            ready.display()
+        );
+        let mut child = sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("TMPDIR", &temporary)
+            .args(["run", "--", "sh", "-c", &script])
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        while !ready.exists() && start.elapsed() < Duration::from_secs(20) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(fs::read_dir(&temporary).unwrap().count(), 1);
+        let told = Command::new("kill")
+            .args(["-s", signal, &child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(told.success());
+        assert_eq!(child.wait().unwrap().code(), Some(code), "{signal}");
+        assert_eq!(fs::read_dir(&temporary).unwrap().count(), 0, "{signal}");
+    }
+}
+
+/// An argument that is not text belongs to the program: it gets it as it is.
+#[cfg(unix)]
+#[test]
+fn an_argument_that_is_not_text_does_not_stop_chjave() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_dev("key", "secret", &["--env", "KEY"]);
+    let odd = OsStr::from_bytes(b"caf\xe9");
+    let run = finish(
+        sandbox
+            .chjave()
+            .args(["run", "--with", "key", "--", "sh", "-c"])
+            .arg("printf %s \"$1\" | wc -c")
+            .arg("sh")
+            .arg(odd),
+        None,
+    );
+    assert_eq!(run.out.trim(), "4", "{}", run.err);
+    let refused = finish(sandbox.chjave().arg("show").arg(odd), None);
+    assert_eq!(refused.code, 2, "{}", refused.err);
 }
 
 #[test]

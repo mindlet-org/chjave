@@ -38,6 +38,16 @@ enum AutoFill {
     static func publish(from vault: Vault) async {
         guard let identities = try? identities(of: vault) else { return }
         try? await ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities)
+        // Erased meanwhile: what was just given is of a vault that is gone.
+        if !Places.hasStore { await forget() }
+    }
+
+    /// The same when iOS has none: AutoFill was turned on after the last sync.
+    @concurrent
+    static func publishIfNone(from vault: Vault) async {
+        let known = await ASCredentialIdentityStore.shared.credentialIdentities(
+            forService: nil, credentialIdentityTypes: .password)
+        if known.isEmpty { await publish(from: vault) }
     }
 
     /// Asks the person to turn Chjave on, without leaving the app. False when

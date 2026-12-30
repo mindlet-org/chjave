@@ -9,6 +9,7 @@
 use zeroize::Zeroizing;
 
 use crate::secret::Secret;
+use crate::site;
 use crate::text::plain;
 
 /// Who wrote the file, as far as the header tells.
@@ -103,22 +104,40 @@ pub fn read(text: &str) -> ImportFile {
                     .iter()
                     .zip(values)
                     .filter(|(field, _)| **field == Some(wanted))
-                    .map(|(_, value)| value.trim())
-                    .find(|value| !value.is_empty())
+                    .map(|(_, value)| value.as_str())
+                    .find(|value| !value.trim().is_empty())
+                    // A space at the end of a password is part of it.
+                    .map(|value| match wanted {
+                        Field::Password => value,
+                        _ => value.trim(),
+                    })
                     .unwrap_or_default()
             };
             let optional = |value: &str| (!value.is_empty()).then(|| value.to_string());
             let title = get(Field::Title);
             let otp = Some(get(Field::Otp)).filter(|otp| !otp.is_empty());
             let kind = get(Field::Kind);
+            // An address beside the username: one signs in, the other is
+            // worth keeping.
+            let username = get(Field::Username);
+            let mut notes = get(Field::Notes).to_string();
+            for ((name, field), value) in header.iter().zip(&fields).zip(values) {
+                let value = value.trim();
+                if *field == Some(Field::Username) && !value.is_empty() && value != username {
+                    if !notes.is_empty() {
+                        notes.push('\n');
+                    }
+                    notes.push_str(&format!("{}: {value}", name.trim()));
+                }
+            }
             let secret = Secret {
                 password: get(Field::Password).to_string(),
-                username: optional(get(Field::Username)),
+                username: optional(username),
                 url: optional(get(Field::Url)),
                 otp_uri: otp.map(|otp| otp_uri(otp, title)),
                 env: None,
                 expires: None,
-                notes: get(Field::Notes).to_string(),
+                notes,
             };
             let problem = if !kind.is_empty() && !kind.eq_ignore_ascii_case("login") {
                 Some(Problem::NotALogin)
@@ -161,7 +180,9 @@ pub fn propose_name(row: &Row) -> String {
     let source = source.split(['/', '?', '#']).next().unwrap_or_default();
     // A host name: the label before the domain ending.
     let looks_like_host = source.contains('.') && !source.contains(' ');
-    let base = if looks_like_host {
+    let base = if let Some(name) = looks_like_host.then(|| site::given_name(source)).flatten() {
+        name
+    } else if looks_like_host {
         let labels: Vec<&str> = source
             .split('.')
             .filter(|label| !label.is_empty() && *label != "www")

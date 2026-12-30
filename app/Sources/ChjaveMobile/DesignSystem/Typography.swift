@@ -58,23 +58,3 @@ struct Tag: View {
             .border(Color.hairline, width: 1)
     }
 }
-
-/// A thin bar that empties: the life left to a code or a copy.
-struct ProgressBar: View {
-    /// From 0 to 1.
-    let fraction: Double
-    var color: Color = .ink
-    var track: Color = .hairline
-
-    var body: some View {
-        Rectangle()
-            .fill(track)
-            .frame(height: 3)
-            .overlay {
-                Rectangle()
-                    .fill(color)
-                    .scaleEffect(x: min(max(fraction, 0), 1), y: 1, anchor: .leading)
-            }
-            .accessibilityHidden(true)
-    }
-}

@@ -1,3 +1,4 @@
+import ChjaveKit
 import Foundation
 
 /// The words for what is in the clipboard. The island and the footer of the
@@ -33,7 +34,7 @@ extension ClipboardModel.Banner {
     /// room for it, and for VoiceOver, which cannot see a countdown.
     func detail(at now: Date) -> LocalizedStringResource {
         guard let copy else { return .noticeClearedDetail }
-        let seconds = max(Int((copy.expiresAt?.timeIntervalSince(now) ?? 0).rounded(.up)), 0)
+        let seconds = copy.expiresAt?.secondsLeft(at: now) ?? 0
         return switch copy.kind {
         case .password: .noticePasswordDetail(path: copy.entryPath, seconds: seconds)
         case .otp: .noticeOtpDetail(path: copy.entryPath, seconds: seconds)

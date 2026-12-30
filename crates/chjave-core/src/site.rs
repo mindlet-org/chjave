@@ -104,6 +104,18 @@ impl Host {
     }
 }
 
+/// What people call the site of a host, with or without its port: "amazon"
+/// for "www.amazon.co.uk", the whole address for one in numbers. None when
+/// the ending is not one the list knows.
+pub(crate) fn given_name(host: &str) -> Option<String> {
+    let (host, _) = split_port(host)?;
+    let host = Host::parse(&host.to_lowercase())?;
+    match &host {
+        Host::Name(_) => host.registrable()?.split('.').next().map(str::to_string),
+        Host::V4(_) | Host::V6(_) => Some(host.to_string()),
+    }
+}
+
 /// Letters, digits, `-` and `_`, not at the ends for `-`.
 fn is_label(label: &str) -> bool {
     (1..=MAX_LABEL).contains(&label.len())

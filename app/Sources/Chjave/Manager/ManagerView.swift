@@ -4,6 +4,9 @@ import SwiftUI
 /// The content of the main window. It only decides which of the five faces
 /// to show; each one is its own view.
 struct ManagerView: View {
+    /// Small enough for half a screen: sheets and columns scroll.
+    static let minSize = CGSize(width: 960, height: 480)
+
     let model: ManagerModel
 
     var body: some View {
@@ -24,12 +27,12 @@ struct ManagerView: View {
                 }
             }
         }
-        // Small enough for half a screen: sheets and columns scroll.
-        .frame(minWidth: 960, minHeight: 480)
         .background(Color.paper)
         // The model keeps its own list: it follows the vault's.
         .onChange(of: model.vault.entries, initial: true) { model.entriesChanged() }
-        .onChange(of: model.vault.revision) { Task { await model.folderDetail?.refresh() } }
+        .onChange(of: model.vault.sharedSpaces) { model.entriesChanged() }
+        .onChange(of: model.vault.news) { model.newsArrived() }
+        .onChange(of: model.vault.revision) { model.folderDetail?.storeChanged() }
         .onChange(of: model.screen) { model.screenChanged() }
     }
 }
@@ -94,7 +97,7 @@ struct MainView: View {
     private func content(of sheet: ManagerModel.Sheet) -> some View {
         switch sheet {
         case .new(let new): NewEntrySheet(model: model, new: new)
-        case .delete(let entry): DeleteSheet(model: model, entry: entry)
+        case .delete(let delete): DeleteSheet(model: model, delete: delete)
         case .restore(let history): RestoreSheet(model: model, history: history)
         case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict)
         case .imported(let done): ImportDoneSheet(model: model, done: done)
@@ -142,9 +145,7 @@ struct FooterView: View {
                 // The first hints matter most: in a narrow window the last
                 // ones go, whole, rather than each one being cut.
                 WholeItems(spacing: 16) { hints }.clipped()
-                if model.detail.state == .loading || model.files.isWorking || model.isLoadingCodes || model.history?.state == .loading
-                    || model.history?.isLoading == true
-                {
+                if model.isDecrypting {
                     SystemLabel(.panelWorking, color: .ink)
                 } else if model.form == nil, model.services.hotKey.isFree {
                     // The global shortcut, as chosen in the settings. Not shown when macOS did not grant it.
@@ -288,42 +289,61 @@ private struct CopiedFooter: View {
     let banner: ClipboardModel.Banner
 
     var body: some View {
-        // Redrawn ten times a second: the bar empties smoothly.
-        TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Rectangle().fill(Color.highlightOnInverse).frame(width: 10, height: 10)
-                    SystemLabel(banner.title, color: .onInverse)
-                    Text(banner.detail(at: timeline.date))
-                        .font(Theme.sans(12.5))
-                        .foregroundStyle(Color.onInverseSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .monospacedDigit()
-                    Spacer(minLength: 10)
-                    if expiresAt != nil {
-                        Button {
-                            clipboard.clearIfOurs()
-                        } label: {
-                            HStack(spacing: 6) {
-                                KeyCap(key: "⌘⇧⌫", color: .onInverse)
-                                SystemLabel(.footerClearNow, color: .onInverseSecondary)
-                            }
-                            .contentShape(Rectangle())
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Rectangle().fill(Color.highlightOnInverse).frame(width: 10, height: 10)
+                SystemLabel(banner.title, color: .onInverse)
+                detail.frame(maxWidth: .infinity, alignment: .leading)
+                if banner.copy?.expiresAt != nil {
+                    Button {
+                        clipboard.clearIfOurs()
+                    } label: {
+                        HStack(spacing: 6) {
+                            KeyCap(key: "⌘⇧⌫", color: .onInverse)
+                            SystemLabel(.footerClearNow, color: .onInverseSecondary)
                         }
-                        .buttonStyle(PressedStyle())
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(PressedStyle())
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 12)
-                .frame(height: 33)
-                ProgressBar(
-                    fraction: banner.remaining(at: timeline.date), color: .highlightOnInverse,
-                    track: .onInverseSecondary, height: 3)
             }
-            .background(Color.inverse)
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: 33)
+            bar.frame(height: 3)
+        }
+        .background(Color.inverse)
+    }
+
+    /// Its place is what the title and the button leave: a number that changes
+    /// moves nothing around it.
+    @ViewBuilder
+    private var detail: some View {
+        if let end = banner.copy?.expiresAt {
+            Color.clear.overlay(alignment: .leading) {
+                TimelineView(.countdown(to: end)) { timeline in words(at: timeline.date) }
+            }
+        } else {
+            words(at: .now)
         }
     }
 
-    private var expiresAt: Date? { banner.copy?.expiresAt }
+    private func words(at now: Date) -> some View {
+        Text(banner.detail(at: now))
+            .font(Theme.sans(12.5))
+            .foregroundStyle(Color.onInverseSecondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .monospacedDigit()
+    }
+
+    /// Full for what stays in the clipboard, empty once it was cleared.
+    @ViewBuilder
+    private var bar: some View {
+        if let copy = banner.copy, let end = copy.expiresAt {
+            DrainingBar(start: copy.copiedAt, end: end, color: .highlightOnInverse, track: .onInverseSecondary)
+        } else {
+            banner.copy == nil ? Color.onInverseSecondary : Color.highlightOnInverse
+        }
+    }
 }

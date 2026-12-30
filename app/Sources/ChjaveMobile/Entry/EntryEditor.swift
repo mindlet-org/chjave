@@ -18,7 +18,9 @@ struct EntryEditor: View {
     @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
 
-    let mode: Mode
+    /// As the form was opened. The screen under it may read the entry again
+    /// meanwhile, changed elsewhere: only what was typed here is saved.
+    @State private var mode: Mode
     /// Where the entry is once saved.
     var onSave: (String) -> Void = { _ in }
 
@@ -36,12 +38,12 @@ struct EntryEditor: View {
     @FocusState private var focus: Focus?
 
     init(mode: Mode, onSave: @escaping (String) -> Void = { _ in }) {
-        self.mode = mode
         self.onSave = onSave
         let draft: EntryDraft = switch mode {
         case .new(let draft): draft
         case .edit(let path, let secret): EntryDraft(path: path, secret: secret)
         }
+        _mode = State(initialValue: mode)
         _draft = State(initialValue: draft)
         _original = State(initialValue: draft)
     }
@@ -109,6 +111,7 @@ struct EntryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
+                        .disabled(saving.isRunning)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving.isRunning {
@@ -138,7 +141,8 @@ struct EntryEditor: View {
                 Button("OK") { draft.folder = newFolder }
             }
             .failureAlert("Not saved", saving)
-            .interactiveDismissDisabled(draft != original)
+            .interactiveDismissDisabled(draft != original || saving.isRunning)
+            .whenLeft { isRevealed = false }
             .onAppear {
                 folders = vault.folders
                 if isNew { focus = .name }
@@ -182,7 +186,7 @@ struct EntryEditor: View {
                     }
                     .foregroundStyle(.ink)
                     .padding(.horizontal, 12)
-                    .frame(height: 48)
+                    .frame(minHeight: 48)
                     .background(Color.surface)
                     .border(Color.hairline, width: 1)
                 }
@@ -228,7 +232,7 @@ struct EntryEditor: View {
                         .font(.inter(15, weight: .medium))
                         .foregroundStyle(.ink)
                         .padding(.horizontal, 10)
-                        .frame(height: 36)
+                        .frame(minHeight: 36)
                         .border(Color.ink, width: 1)
                     }
                     .buttonStyle(.plain)
@@ -294,7 +298,7 @@ struct EntryEditor: View {
         let isSaved = await saving.completes {
             switch mode {
             case .new: try await vault.add(target, draft.secret)
-            case .edit(let path, _): try await vault.update(path, draft.secret, movingTo: target)
+            case .edit(let path, let opened): try await vault.update(path, from: opened, to: draft.secret, movingTo: target)
             }
         }
         guard isSaved else { return }

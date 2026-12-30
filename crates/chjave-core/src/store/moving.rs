@@ -10,6 +10,7 @@ use crate::attachment::quarantine;
 use crate::error::{Error, Result};
 use crate::files::Before;
 use crate::space::Space;
+use crate::turn::Turn;
 
 /// A file on its way to another place.
 pub(super) struct Move {
@@ -63,6 +64,7 @@ impl Store {
         moves: &[Move],
         message: impl Fn(&Space) -> String,
     ) -> Result<()> {
+        let _turn = Turn::take();
         let originals: Vec<Option<Before>> = moves
             .iter()
             .map(|step| {

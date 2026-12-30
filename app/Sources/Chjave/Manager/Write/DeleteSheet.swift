@@ -2,6 +2,15 @@ import ChjaveCore
 import ChjaveKit
 import SwiftUI
 
+/// An entry about to be deleted.
+@MainActor
+final class DeleteEntryModel: SheetModel {
+    let entry: Entry
+    let work = Work()
+
+    init(entry: Entry) { self.entry = entry }
+}
+
 /// The confirmation before an entry is deleted.
 ///
 /// It is confirmed with the key that asked for it, `⌘⌫`. `↵` does nothing
@@ -9,7 +18,9 @@ import SwiftUI
 /// keeps.
 struct DeleteSheet: View {
     let model: ManagerModel
-    let entry: Entry
+    let delete: DeleteEntryModel
+
+    private var entry: Entry { delete.entry }
 
     var body: some View {
         let hasHistory = model.vault.syncStatus?.isRepository == true
@@ -33,11 +44,13 @@ struct DeleteSheet: View {
             .padding(16)
             .background(Color.surface)
             .border(Color.hairline, width: 1)
+            if let failure = delete.failure { Banner(failure) }
         } info: {
             EmptyView()
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .deleteConfirm, kind: .danger, key: "⌘⌫", icon: .Icons.trash) { model.confirmDelete() }
+                .disabled(delete.isWorking)
         }
     }
 

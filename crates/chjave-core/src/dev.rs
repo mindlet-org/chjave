@@ -30,7 +30,7 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use percent_encoding::percent_decode_str;
+use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use zeroize::Zeroizing;
 
 use crate::error::Result;
@@ -329,12 +329,29 @@ pub enum ReferenceProblem {
     BadFileName(String),
 }
 
+/// What would end the name of an entry in a reference, or mean something else
+/// in the file that holds it.
+const NOT_IN_A_NAME: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'%')
+    .add(b'?')
+    .add(b'#')
+    .add(b'"')
+    .add(b'\'')
+    .add(b'$')
+    .add(b'\\');
+
 impl Reference {
     /// Reads `text` if it is a reference: `None` when it does not start
     /// with `chjave://`.
     pub fn parse(text: &str) -> Option<std::result::Result<Self, ReferenceProblem>> {
         let rest = text.strip_prefix(SCHEME)?;
         Some(Self::parse_rest(rest))
+    }
+
+    /// How a file writes the entry at `path`: "chjave://acme/shop%20key".
+    pub fn to_entry(path: &str) -> String {
+        format!("{SCHEME}{}", utf8_percent_encode(path, NOT_IN_A_NAME))
     }
 
     /// The entry itself, as its first line: what `--with` gives.
@@ -547,7 +564,46 @@ pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileEr
 /// The value as `.env` files mean it: as written between its quotes, then
 /// letter by letter, those written to be taken as is marked. `None` for a
 /// quote left open.
+///
+/// As in a shell, what touches a closing quote goes on with the value:
+/// `'it'\\''s'`, which `chjave env` writes itself, is "it's".
 fn unquote(value: &str) -> Option<(&str, Vec<Letter>)> {
+    if !value.starts_with(['\'', '"']) {
+        return Some(unquoted(value));
+    }
+    let (mut written, mut letters, mut rest) = quoted(value)?;
+    while !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        let more;
+        (more, rest) = match rest.strip_prefix('\\') {
+            // Outside quotes, a backslash takes the next letter as it is.
+            Some(escaped) => {
+                let char = escaped.chars().next()?;
+                let is_literal = true;
+                (
+                    vec![Letter { char, is_literal }],
+                    &escaped[char.len_utf8()..],
+                )
+            }
+            None if rest.starts_with(['\'', '"']) => {
+                let (_, letters, rest) = quoted(rest)?;
+                (letters, rest)
+            }
+            None => {
+                let end = rest
+                    .find(|c: char| c.is_whitespace() || matches!(c, '\'' | '"' | '\\'))
+                    .unwrap_or(rest.len());
+                (unquoted(&rest[..end]).1, &rest[end..])
+            }
+        };
+        letters.extend(more);
+        written = &value[..value.len() - rest.len()];
+    }
+    Some((written, letters))
+}
+
+/// The piece between quotes that `value` begins with: as written, letter by
+/// letter, and what follows it.
+fn quoted(value: &str) -> Option<(&str, Vec<Letter>, &str)> {
     let literal = |char| Letter {
         char,
         is_literal: true,
@@ -557,26 +613,32 @@ fn unquote(value: &str) -> Option<(&str, Vec<Letter>)> {
         is_literal: false,
     };
     if let Some(rest) = value.strip_prefix('\'') {
-        let written = &rest[..rest.find('\'')?];
-        return Some((written, written.chars().map(literal).collect()));
+        let (written, after) = rest.split_once('\'')?;
+        return Some((written, written.chars().map(literal).collect(), after));
     }
-    if let Some(rest) = value.strip_prefix('"') {
-        let mut letters = Vec::new();
-        let mut chars = rest.char_indices();
-        while let Some((at, c)) = chars.next() {
-            letters.push(match c {
-                '"' => return Some((&rest[..at], letters)),
-                '\\' => literal(match chars.next()?.1 {
-                    'n' => '\n',
-                    't' => '\t',
-                    other => other,
-                }),
-                other => plain(other),
-            });
-        }
-        return None;
+    let rest = value.strip_prefix('"')?;
+    let mut letters = Vec::new();
+    let mut chars = rest.char_indices();
+    while let Some((at, c)) = chars.next() {
+        letters.push(match c {
+            '"' => return Some((&rest[..at], letters, &rest[at + 1..])),
+            '\\' => literal(match chars.next()?.1 {
+                'n' => '\n',
+                't' => '\t',
+                other => other,
+            }),
+            other => plain(other),
+        });
     }
-    // Unquoted: a ` #` starts a comment.
+    None
+}
+
+/// A value, or a piece of one, without quotes: a ` #` starts a comment.
+fn unquoted(value: &str) -> (&str, Vec<Letter>) {
+    let plain = |char| Letter {
+        char,
+        is_literal: false,
+    };
     let end = value
         .char_indices()
         .find(|&(i, c)| c == '#' && value[..i].ends_with(char::is_whitespace))
@@ -593,7 +655,7 @@ fn unquote(value: &str) -> Option<(&str, Vec<Letter>)> {
         }
         at += 1;
     }
-    Some((written, letters))
+    (written, letters)
 }
 
 #[cfg(test)]
@@ -794,6 +856,24 @@ mod tests {
     }
 
     #[test]
+    fn a_reference_is_read_back_whatever_the_name() {
+        for path in [
+            "acme/key",
+            "café/shop key",
+            "a?file=b#c",
+            "100%25",
+            "it's/${A}",
+        ] {
+            let line = format!("KEY={}?file", Reference::to_entry(path));
+            let Value::Secret(reference) = &parse_env_file(&line).unwrap()[0].value else {
+                panic!("{line}");
+            };
+            assert_eq!(reference.path, path);
+            assert_eq!(reference.file, Some(None));
+        }
+    }
+
+    #[test]
     fn reads_an_env_file() {
         let text = "# Stripe\n\
                     export STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test\n\
@@ -816,6 +896,19 @@ mod tests {
         assert_eq!(bindings[1].line, 4);
         assert_eq!(bindings[2].value, Value::Plain("say \"hi\"".into()));
         assert_eq!(bindings[3].value, Value::Plain("a#b".into()));
+    }
+
+    #[test]
+    fn reads_back_a_quote_as_a_shell_does() {
+        let value = |text: &str| match parse_env_file(text).unwrap().remove(0).value {
+            Value::Plain(value) => value,
+            other => panic!("{other:?}"),
+        };
+        for text in ["it's", "'", "''a''", "a \\ b' #c", "\"x\""] {
+            assert_eq!(value(&format!("A={}", in_quotes(text))), text);
+        }
+        assert_eq!(value("A='one'two\"three\" # four"), "onetwothree");
+        assert!(parse_env_file("A='one'\"two").is_err());
     }
 
     #[test]

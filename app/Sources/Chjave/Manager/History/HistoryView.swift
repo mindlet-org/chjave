@@ -383,7 +383,7 @@ struct RestoreSheet: View {
         } info: {
             EmptyView()
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(model: model)
             ActionButton(title: .historyRestoreConfirm(next: next), key: "⌘↵") { model.confirmRestore() }
                 .disabled(history.fieldsToRestore.isEmpty || history.restoring.isRunning)
         }

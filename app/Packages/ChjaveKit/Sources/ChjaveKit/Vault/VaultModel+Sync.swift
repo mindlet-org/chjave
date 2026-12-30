@@ -42,8 +42,10 @@ extension VaultModel {
             do {
                 results = try await offMain { try vault.syncSpaces() }
                 // Closed while the network answered, and maybe opened again:
-                // what is known is of the vault before.
+                // what is known is of the vault before. The files changed all
+                // the same.
                 guard self.vault === vault else {
+                    didSynchronize(results, with: vault)
                     syncAgain = true
                     continue
                 }
@@ -53,7 +55,7 @@ extension VaultModel {
             } catch {
                 activities[""] = SyncActivity(error)
             }
-            let received = results.flatMap { $0.report?.received ?? [] }
+            let received = results.received
             if received.isEmpty {
                 await refreshSpaces()
             } else {

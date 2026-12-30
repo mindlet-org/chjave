@@ -53,6 +53,16 @@
         }
       }
     },
+    "%@ holds something that is not text. Written again from here, it would be lost: nothing was changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contient autre chose que du texte. Réécrit d’ici, il serait perdu : rien n’a été changé."
+          }
+        }
+      }
+    },
     "%lld entries" : {
       "localizations" : {
         "en" : {
@@ -129,22 +139,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld entries, %lld folders." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld entries, %2$lld folders."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld entrées, %lld dossiers."
           }
         }
       }
@@ -289,12 +283,12 @@
         }
       }
     },
-    "%u to send" : {
+    "%lld to send" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%u à envoyer"
+            "value" : "%lld à envoyer"
           }
         }
       }
@@ -699,6 +693,16 @@
         }
       }
     },
+    "Copy the notes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier les notes"
+          }
+        }
+      }
+    },
     "Copy the password" : {
       "localizations" : {
         "fr" : {
@@ -899,12 +903,12 @@
         }
       }
     },
-    "Expires in %llu s" : {
+    "Expires in %lld s" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Expire dans %llu s"
+            "value" : "Expire dans %lld s"
           }
         }
       }
@@ -1068,6 +1072,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer les mots de passe"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué"
           }
         }
       }
@@ -1501,6 +1515,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Notes copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes copiées"
           }
         }
       }

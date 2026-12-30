@@ -1,17 +1,21 @@
 //! Git as a program: what the Mac and the command line use, exactly the
 //! `git` a person runs in a terminal.
 
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use super::{
-    Commit, Conflict, Side, SyncReport, SyncStatus, Version, last_exchange, without_credentials,
+    Commit, Conflict, Side, SyncReport, SyncStatus, Version, is_noise, last_exchange,
+    without_credentials,
 };
 use crate::change::{UNSHARE, passwords_to_change};
 use crate::error::{Error, Result};
 use crate::github;
 use crate::tools;
+use crate::turn::Turn;
 
 const USUAL_FOLDERS: &[&str] = &["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"];
 
@@ -118,7 +122,11 @@ impl Program {
                 let mut counts = counts.split(' ');
                 status.ahead = number(counts.next(), '+');
                 status.behind = number(counts.next(), '-');
-            } else if !line.starts_with('#') {
+            } else if !line.starts_with('#')
+                && !line
+                    .strip_prefix("? ")
+                    .is_some_and(|file| is_noise(&unquoted(file)))
+            {
                 status.uncommitted += 1;
             }
         }
@@ -134,15 +142,58 @@ impl Program {
         if !self.exists() {
             return Ok(());
         }
-        let mut add = self.command();
-        add.args(["add", "--all", "--"]).args(paths);
-        check(add.output()?)
-            .and_then(|_| self.commit_staged(message))
+        self.stage_all(paths)
+            .and_then(|()| self.commit_staged(message))
             .inspect_err(|_| {
                 let mut reset = self.command();
                 reset.args(["reset", "--quiet", "--"]).args(paths);
                 let _ = reset.output();
             })
+    }
+
+    /// Stages `paths` as they are on disk. What is gone may never have been
+    /// followed, an entry copied there by hand for one: `git add` would
+    /// refuse it, and the change with it.
+    fn stage_all(&self, paths: &[&Path]) -> Result<()> {
+        // A disk that does not see the case shows "GitHub" under "github"
+        // too: when both are given, only one is the name of the file.
+        let mut folded = HashSet::new();
+        let has_twins = paths
+            .iter()
+            .any(|path| !folded.insert(path.to_string_lossy().to_lowercase()));
+        let mut listed = HashMap::new();
+        let mut is_there = |path: &Path| {
+            let file = self.root.join(path);
+            if !has_twins {
+                return fs::symlink_metadata(&file).is_ok();
+            }
+            let mut folder = self.root.clone();
+            let inside = file.strip_prefix(&self.root).unwrap_or(&file);
+            inside.components().all(|part| {
+                let names = listed
+                    .entry(folder.clone())
+                    .or_insert_with(|| names_in(&folder));
+                let is_there = names.contains(part.as_os_str());
+                folder.push(part);
+                is_there
+            })
+        };
+        let (there, gone): (Vec<&Path>, Vec<&Path>) =
+            paths.iter().copied().partition(|path| is_there(path));
+        // The names that went come first: the index keeps the case it knows.
+        if !gone.is_empty() {
+            let mut remove = self.command();
+            remove
+                .args(["rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--"])
+                .args(gone);
+            check(remove.output()?)?;
+        }
+        if !there.is_empty() {
+            let mut add = self.command();
+            add.args(["add", "--all", "--"]).args(there);
+            check(add.output()?)?;
+        }
+        Ok(())
     }
 
     /// Stops following `folder`, whose files stay on disk.
@@ -233,7 +284,16 @@ impl Program {
         // Nothing staged: nothing to commit, and that is fine.
         let unchanged = self
             .command()
-            .args(["diff", "--cached", "--quiet"])
+            // The files as they are: `pass git init` tells Git to decrypt
+            // them before it compares, and two encryptions of one text
+            // would be the same.
+            .args([
+                "diff",
+                "--cached",
+                "--quiet",
+                "--no-textconv",
+                "--no-ext-diff",
+            ])
             .status()?
             .success();
         if unchanged {
@@ -255,11 +315,17 @@ impl Program {
         check_network(self.run(&["fetch", "--quiet"])?)?;
         let received = self.log_range(&format!("HEAD..{upstream}"))?;
         if !received.is_empty() {
-            let pulled = self.run(&["rebase", "--quiet", &upstream])?;
+            let _turn = Turn::take();
+            let pulled = self.run(&["rebase", "--quiet", "--no-gpg-sign", &upstream])?;
             if !pulled.status.success() {
+                let is_conflict = self.has_unmerged()?;
                 // Leave the store as it was. The person decides what to keep.
                 let _ = self.run(&["rebase", "--abort"]);
-                return Err(Error::Conflict);
+                if is_conflict {
+                    return Err(Error::Conflict);
+                }
+                // A file changed by hand, a hook that refuses: Git says what.
+                check(pulled)?;
             }
         }
 
@@ -268,6 +334,21 @@ impl Program {
             check_network(self.run(&["push", "--quiet"])?)?;
         }
         Ok(SyncReport { received, sent })
+    }
+
+    /// The changes the last exchange brought that are not here yet, newest
+    /// first.
+    pub fn waiting(&self) -> Result<Vec<Commit>> {
+        match self.upstream()? {
+            Some(upstream) => self.log_range(&format!("HEAD..{upstream}")),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Whether a merge or a rebase stopped on files it could not settle.
+    fn has_unmerged(&self) -> Result<bool> {
+        let unmerged = check(self.run(&["diff", "--name-only", "--diff-filter=U"])?)?;
+        Ok(!unmerged.stdout.iter().all(u8::is_ascii_whitespace))
     }
 
     /// The last `limit` changes, newest first. With `path`, only the changes
@@ -316,11 +397,12 @@ impl Program {
     }
 
     /// Every commit, newest first, with the files it touched: what the
-    /// health check reads to date each password. Merges are left out.
+    /// health check reads to date each password. A merge touched the files
+    /// that are on neither side as they are in it: those someone settled.
     pub fn touched(&self) -> Result<Vec<(Commit, Vec<String>)>> {
         let output = self
             .command()
-            .args(["log", "--no-merges", "--name-only", VERSION_FORMAT])
+            .args(["log", "--cc", "--name-only", VERSION_FORMAT])
             .output()?;
         Ok(String::from_utf8_lossy(&output.stdout)
             .split('\u{1e}')
@@ -454,8 +536,7 @@ impl Program {
     /// Ends the merge with `message`, if nothing is left unsettled.
     /// Otherwise gives up the merge, leaving the store as it was.
     pub fn finish_merge(&self, message: &str) -> Result<()> {
-        let unmerged = check(self.run(&["diff", "--name-only", "--diff-filter=U"])?)?;
-        if !unmerged.stdout.iter().all(u8::is_ascii_whitespace) {
+        if self.has_unmerged()? {
             self.abort_merge();
             return Err(Error::Conflict);
         }
@@ -573,6 +654,16 @@ impl Program {
                 "ssh -o BatchMode=yes -o ConnectTimeout=10",
             );
     }
+}
+
+/// What `folder` holds, each name as the disk writes it.
+fn names_in(folder: &Path) -> HashSet<OsString> {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|item| item.file_name())
+        .collect()
 }
 
 /// One commit per line: id, author, date, subject, split by a character

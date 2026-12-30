@@ -296,7 +296,8 @@ impl Gpg {
             return false;
         };
         command
-            .args(["--batch", "--with-colons", "--list-secret-keys", key])
+            // "--": a list of readers comes from others, and names no option.
+            .args(["--batch", "--with-colons", "--list-secret-keys", "--", key])
             .output()
             .is_ok_and(|output| output.status.success())
     }
@@ -306,7 +307,7 @@ impl Gpg {
         let output = self
             .command(Access::Read)
             .ok()?
-            .args(["--batch", "--with-colons", "--list-keys", key])
+            .args(["--batch", "--with-colons", "--list-keys", "--", key])
             .output()
             .ok()?;
         parse_keys(&String::from_utf8_lossy(&output.stdout))
@@ -357,7 +358,14 @@ impl Gpg {
     pub fn certify(&self, fingerprint: &str) -> Result<()> {
         let output = self
             .command(Access::Write)?
-            .args(["--batch", "--yes", "--status-fd", "2", "--quick-lsign-key"])
+            .args([
+                "--batch",
+                "--yes",
+                "--status-fd",
+                "2",
+                "--quick-lsign-key",
+                "--",
+            ])
             .arg(fingerprint)
             .output()?;
         if !output.status.success() {
@@ -377,7 +385,7 @@ impl Gpg {
             .map(|key| key.fingerprint)
             .collect();
         let listed = self.command(Access::Read).and_then(|mut command| {
-            let command = command.args(["--batch", "--with-colons", "--list-sigs"]);
+            let command = command.args(["--batch", "--with-colons", "--list-sigs", "--"]);
             Ok(command.args(fingerprints).output()?)
         });
         listed.map_or_else(
@@ -396,7 +404,7 @@ impl Gpg {
         }
         let user_id = format!("{} <{}>", name.trim(), email.trim());
         let output = command
-            .args(["--quick-generate-key", &user_id])
+            .args(["--quick-generate-key", "--", &user_id])
             .args(["future-default", "default", "never"])
             .output()?;
         let status = Status::read(&output.stderr);
@@ -425,7 +433,7 @@ impl Gpg {
             .args(["--batch", "--yes", "--armor", "--status-fd", "2"])
             .arg("--output")
             .arg(file)
-            .args(["--export-secret-keys", fingerprint])
+            .args(["--export-secret-keys", "--", fingerprint])
             .output()?;
         let written = fs::metadata(file).is_ok_and(|metadata| metadata.len() > 0);
         if !output.status.success() || !written {
@@ -458,6 +466,7 @@ impl Gpg {
                 "--status-fd",
                 "2",
                 "--export",
+                "--",
                 fingerprint,
             ])
             .output()?;

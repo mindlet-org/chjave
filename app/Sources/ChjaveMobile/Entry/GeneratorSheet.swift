@@ -21,7 +21,6 @@ struct GeneratorSheet: View {
                                 .foregroundStyle(.ink)
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.7)
-                                .textSelection(.enabled)
                                 .contentTransition(.opacity)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             IconButton(icon: .Icons.sync, label: "Another password") {

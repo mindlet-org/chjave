@@ -18,17 +18,16 @@ struct SettingsView: View {
         Form {
             Section {
                 Toggle("Unlock with Face ID", isOn: $faceID)
-                    .disabled(!hasPassphrase)
                 Picker("Lock after", selection: $lockDelay) {
                     ForEach(Preferences.lockDelays, id: \.self) { seconds in
                         Text(Self.delay(seconds)).tag(seconds)
                     }
                 }
-                Button("Lock now", action: vault.lock)
+                Button("Lock now", action: vault.lockByHand)
             } header: {
                 SystemLabel("Lock")
             } footer: {
-                if !hasPassphrase {
+                if faceID, !hasPassphrase {
                     Text("To turn Face ID on, lock, then unlock once with the passphrase from the setup.")
                 }
             }
@@ -144,7 +143,7 @@ struct SettingsView: View {
     static func delay(_ seconds: Int) -> LocalizedStringKey {
         switch seconds {
         case 0: "Immediately"
-        case ..<60: "\(seconds) seconds"
+        case let seconds where seconds % 60 != 0: "\(seconds) seconds"
         default: "\(seconds / 60) min"
         }
     }

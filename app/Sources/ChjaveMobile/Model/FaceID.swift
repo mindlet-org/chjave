@@ -19,6 +19,14 @@ enum FaceID {
         Keychain.share(.passphrase, context: context)
         return passphrase
     }
+
+    /// Keeps the passphrase that just opened the key, for who wants Face ID:
+    /// it was turned on in the settings, or iOS forgot the passphrase with the
+    /// faces it knew.
+    static func keep(_ passphrase: String) {
+        guard Preferences.faceID else { return }
+        try? Keychain.save(passphrase, as: .passphrase)
+    }
 }
 
 enum UnlockError: Error {

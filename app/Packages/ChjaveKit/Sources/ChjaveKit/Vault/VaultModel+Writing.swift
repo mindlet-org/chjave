@@ -28,14 +28,18 @@ extension VaultModel {
         }
     }
 
-    /// Saves an entry and, with `newPath`, gives it another name or moves it
-    /// to another folder. The content first: when the move cannot be done,
-    /// what was typed is saved all the same.
-    public final func update(_ path: String, _ secret: SecretData, movingTo newPath: String? = nil) async throws {
+    /// Saves what changed in an entry, from `opened` to `edited`, and with
+    /// `newPath`, gives it another name or moves it to another folder. What a
+    /// sync brought in the other fields since it was opened stays. The content
+    /// first: when the move cannot be done, what was typed is saved all the
+    /// same.
+    public final func update(
+        _ path: String, from opened: SecretData, to edited: SecretData, movingTo newPath: String? = nil
+    ) async throws {
         if let newPath, newPath != path, entry(at: newPath) != nil { throw VaultError.EntryExists(path: newPath) }
         do {
             try await change {
-                try $0.update(path: path, secret: secret)
+                try $0.update(path: path, opened: opened, edited: edited)
                 if let newPath, newPath != path { try $0.rename(from: path, to: newPath) }
             }
         } catch {
@@ -130,7 +134,7 @@ extension VaultModel {
 
     /// Shows what changed, and starts to send it.
     public final func changed() async {
-        await refresh()
+        await refreshAfterChange()
         Task { await synchronize() }
     }
 }

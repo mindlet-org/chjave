@@ -153,6 +153,25 @@ impl Secret {
         changed
     }
 
+    /// This entry with what a person changed in a form, from `opened` to
+    /// `edited`, and nothing else: a field that another device changed while
+    /// the form was open keeps what it has here.
+    pub fn with_changes(&self, opened: &Secret, edited: &Secret) -> Secret {
+        let mut secret = self.clone();
+        for field in opened.changed_fields(edited) {
+            match field {
+                "password" => secret.password.clone_from(&edited.password),
+                "username" => secret.username.clone_from(&edited.username),
+                "url" => secret.url.clone_from(&edited.url),
+                "env" => secret.env.clone_from(&edited.env),
+                "expires" => secret.expires.clone_from(&edited.expires),
+                "otp" => secret.otp_uri.clone_from(&edited.otp_uri),
+                _ => secret.notes.clone_from(&edited.notes),
+            }
+        }
+        secret
+    }
+
     pub fn has_otp(&self) -> bool {
         non_empty(&self.otp_uri).is_some()
     }
@@ -259,6 +278,22 @@ mod tests {
     fn keeps_a_url_with_a_scheme_whole() {
         let secret = Secret::parse("pw\nurl: https://example.com/login");
         assert_eq!(secret.url.as_deref(), Some("https://example.com/login"));
+    }
+
+    #[test]
+    fn an_edit_leaves_alone_what_changed_elsewhere() {
+        let opened = Secret::parse("old\nusername: ada\nurl: acme.com\nnote");
+        let mut edited = opened.clone();
+        edited.username = Some("ada@acme.com".into());
+        edited.url = None;
+        let received = Secret::parse("new\nusername: ada\nurl: acme.com\nnote\nand more");
+
+        let secret = received.with_changes(&opened, &edited);
+
+        assert_eq!(secret.password, "new");
+        assert_eq!(secret.username.as_deref(), Some("ada@acme.com"));
+        assert_eq!(secret.url, None);
+        assert_eq!(secret.notes, "note\nand more");
     }
 
     #[test]

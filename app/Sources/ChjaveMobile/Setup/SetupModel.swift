@@ -46,6 +46,11 @@ final class SetupModel {
 
     var isWorking: Bool { work.isRunning }
 
+    /// "11 entries · 3 folders": what the clone brought.
+    var found: String {
+        String(localized: "\(entryCount) entries") + " · " + String(localized: "\(folderCount) folders")
+    }
+
     var failure: String? {
         // Nothing waits here yet: the usual sentence says it does.
         if case VaultError.Offline? = work.error { return .unreachable }

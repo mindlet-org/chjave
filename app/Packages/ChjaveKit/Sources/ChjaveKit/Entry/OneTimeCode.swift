@@ -8,6 +8,13 @@ extension OtpCode {
         address?.nonBlank.flatMap { try? otpCode(uri: $0, unixSeconds: date.unixSeconds) }
     }
 
+    /// How long the codes that change every `period` seconds are still right
+    /// at `date`. The clock alone says it: no code is computed.
+    public static func secondsLeft(of period: UInt64 = 30, at date: Date = .now) -> Int {
+        let period = max(period, 1)
+        return Int(period - date.unixSeconds % period)
+    }
+
     /// In two halves, easier to read and type: "482 913".
     public var spaced: String {
         guard code.count >= 6 else { return code }

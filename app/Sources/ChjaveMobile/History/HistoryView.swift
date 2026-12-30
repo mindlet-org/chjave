@@ -55,7 +55,7 @@ struct HistoryView: View {
             Text(verbatim: "v\(number)")
                 .font(.mono(13))
                 .foregroundStyle(isCurrent ? Color.ink : .secondaryInk)
-                .frame(width: 34, alignment: .leading)
+                .frame(minWidth: 34, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: version.commit.sentence)
                     .font(.inter(16, weight: isCurrent ? .semibold : .regular))

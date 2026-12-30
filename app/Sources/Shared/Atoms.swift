@@ -35,3 +35,19 @@ struct Icon: View {
             .accessibilityHidden(true)
     }
 }
+
+/// A thin bar that empties: the life left to a code.
+struct ProgressBar: View {
+    /// From 0 to 1.
+    let fraction: Double
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.hairline)
+            .overlay {
+                // Drawn narrower, not laid out narrower.
+                Rectangle().fill(Color.ink).scaleEffect(x: min(max(fraction, 0), 1), y: 1, anchor: .leading)
+            }
+            .accessibilityHidden(true)
+    }
+}

@@ -61,13 +61,14 @@ final class IslandController {
 
     private func update() {
         nextStep?.cancel()
-        if clipboard.banner == nil { announced = nil }
+        let isNew = clipboard.banner != announced
+        sayCopy()
         // The main window, when it is in front, says it in its own footer.
         let banner = clipboard.isShownInWindow ? nil : clipboard.banner
         let now = Date.now
         var phase = IslandState.phase(for: banner, at: now)
         // A new copy is more urgent than a notice: it takes its place.
-        if state.notice != nil, let banner, phase == .announcing, banner != announced { endNotice() }
+        if state.notice != nil, banner != nil, phase == .announcing, isNew { endNotice() }
         if state.notice != nil {
             show(.announcing)
             followThePointer()
@@ -79,11 +80,6 @@ final class IslandController {
         }
         if state.isHovered, IslandState.canClear(banner, at: now) { phase = .announcing }
         state.banner = banner
-        // Opened under the pointer, it was announced already.
-        if phase == .announcing, banner != announced {
-            announced = banner
-            say(String(localized: banner.title) + ". " + String(localized: banner.detail(at: now)))
-        }
         show(phase)
         followThePointer()
         if let change = IslandState.nextChange(for: banner, at: now) {
@@ -137,6 +133,14 @@ final class IslandController {
         panel.setFrame(
             NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height),
             display: true)
+    }
+
+    /// A copy is said once, whether the island or the main window shows it.
+    private func sayCopy() {
+        guard clipboard.banner != announced else { return }
+        announced = clipboard.banner
+        guard let banner = clipboard.banner, IslandState.phase(for: banner, at: .now) == .announcing else { return }
+        say(String(localized: banner.title) + ". " + String(localized: banner.detail(at: .now)))
     }
 
     /// VoiceOver cannot see the island open: it is told what it says.

@@ -544,13 +544,7 @@ mod tests {
             variable: variable.into(),
             problem,
         };
-        for line in [
-            "A=${B",
-            "A=${B:-x",
-            "A=${B:-${C}",
-            "A=${B:-a #b}",
-            r#"A="${B:-"x"}""#,
-        ] {
+        for line in ["A=${B", "A=${B:-x", "A=${B:-${C}", "A=${B:-a #b}"] {
             assert_eq!(problem(line), bad("B", TemplateProblem::Unclosed), "{line}");
         }
         for line in [
@@ -568,6 +562,13 @@ mod tests {
         }
         let deep = format!("A={}x{}", "${B:-".repeat(5000), "}".repeat(5000));
         assert_eq!(problem(&deep), bad("B", TemplateProblem::TooDeep));
+    }
+
+    #[test]
+    fn quotes_inside_quotes_are_read_as_a_shell_reads_them() {
+        assert_eq!(last(r#"A="${B:-"x"}""#, &[]).unwrap(), "x");
+        assert_eq!(last(r#"A="${B:-"x"}""#, &[("B", "y")]).unwrap(), "y");
+        assert_eq!(last(r#"A="${B}"'${B}'"#, &[("B", "y")]).unwrap(), "y${B}");
     }
 
     #[test]

@@ -14,7 +14,7 @@ extension ManagerModel {
         lastFolder = model
         select(nil)
         detail.show(nil)
-        Task { await model.load() }
+        model.open()
     }
 
     /// The folder whose people the sheets change: the one on screen.
@@ -62,11 +62,9 @@ extension ManagerModel {
         Task {
             // Every entry is decrypted before being encrypted again.
             guard await services.lock.ensureUnlocked() else { return }
-            if await add.confirm() != nil {
-                if case .addPerson = sheet { sheet = nil }
-                await folderDetail?.load()
-                await journal.refresh()
-            }
+            guard await add.confirm() != nil else { return }
+            closeSheet(after: add.work)
+            await journal.refresh()
         }
     }
 
@@ -86,12 +84,11 @@ extension ManagerModel {
         guard case .removePerson(let remove) = sheet else { return }
         Task {
             guard await services.lock.ensureUnlocked() else { return }
-            if await remove.confirm() {
-                if case .removePerson = sheet { sheet = nil }
-                await folderDetail?.load()
-                await journal.refresh()
-                health.markStale()
-            }
+            guard await remove.confirm() else { return }
+            closeSheet(after: remove.work)
+            health.markStale()
+            await folderDetail?.loadMembers()
+            await journal.refresh()
         }
     }
 }

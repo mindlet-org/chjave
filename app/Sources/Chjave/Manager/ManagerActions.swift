@@ -12,6 +12,7 @@ extension ManagerModel {
             self.services.clipboard.copySecret(
                 secret.password, kind: .password, entryPath: entry.path,
                 lifetime: self.services.settings.clipboardLifetime)
+            return true
         }
     }
 
@@ -22,14 +23,16 @@ extension ManagerModel {
             let code = try secret.oneTimeCode()
             self.services.clipboard.copySecret(
                 code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
+            return true
         }
     }
 
     /// A username is not a secret: it is copied in clear and stays.
     func copyUsername() {
         copy { secret, entry in
-            guard let username = secret.username?.nonBlank else { return }
+            guard let username = secret.username?.nonBlank else { return false }
             self.services.clipboard.copyPlain(username, kind: .username, entryPath: entry.path)
+            return true
         }
     }
 
@@ -37,10 +40,11 @@ extension ManagerModel {
     /// secret: it leaves the clipboard like a password.
     func copyExport() {
         copy { secret, entry in
-            guard let name = secret.env?.nonBlank else { return }
+            guard let name = secret.env?.nonBlank else { return false }
             self.services.clipboard.copySecret(
                 exportLine(name: name, value: secret.password), kind: .export, entryPath: entry.path,
                 lifetime: self.services.settings.clipboardLifetime)
+            return true
         }
     }
 
@@ -48,9 +52,10 @@ extension ManagerModel {
     /// A name and a path: copied in clear, and it stays.
     func copyReference() {
         copy { secret, entry in
-            guard let name = secret.env?.nonBlank else { return }
+            guard let name = secret.env?.nonBlank else { return false }
             let line = Formats.reference(variable: name, path: entry.path)
             self.services.clipboard.copyPlain(line, kind: .reference, entryPath: entry.path)
+            return true
         }
     }
 
@@ -70,15 +75,16 @@ extension ManagerModel {
         services.clipboard.clearIfOurs()
     }
 
-    private func copy(_ write: @escaping @MainActor (SecretData, Entry) throws -> Void) {
+    /// `write` says whether there was something to copy: an entry that had
+    /// nothing was not used.
+    private func copy(_ write: @escaping @MainActor (SecretData, Entry) throws -> Bool) {
         guard let entry = selectedEntry else { return }
         Task {
             do {
                 // The detail usually holds it already; if not, decrypt now.
                 let isShown = detail.entry?.path == entry.path
                 let secret = if isShown, let shown = detail.secret { shown } else { try await read(entry.path) }
-                try write(secret, entry)
-                await vault.markUsed(entry.path)
+                if try write(secret, entry) { await vault.markUsed(entry.path) }
             } catch is Locked {
             } catch {
                 detail.fail(Failure(error), for: entry)
@@ -95,7 +101,11 @@ extension ManagerModel {
     }
 
     func cancelEdit() {
+        // Being saved: it is too late to change one's mind.
+        guard form?.saving.isRunning != true else { return }
         form = nil
+        // The list may have changed under the form.
+        entriesChanged()
     }
 
     func save() {
@@ -103,21 +113,29 @@ extension ManagerModel {
         Task {
             let path = form.trimmedPath
             let isSaved = await form.saving.completes {
-                try await vault.update(form.entry.path, form.secret, movingTo: path)
+                try await vault.update(form.entry.path, from: form.opened, to: form.secret, movingTo: path)
             }
             guard isSaved else { return }
-            self.form = nil
-            if form.pathChanged {
+            health.markStale()
+            if self.form === form {
+                self.form = nil
+                show(written: path)
+            } else {
+                // The person went elsewhere meanwhile, and stays there.
                 entriesChanged()
-                // Moved out of what the list shows: show everything.
-                if !entryRows.contains(where: { $0.path == path }) {
-                    section = .all
-                    filter = ""
-                }
-                select(path)
+                if detail.entry?.path == path { detail.reload() }
             }
-            detail.reload()
         }
+    }
+
+    /// Shows an entry just written, in the same list when it belongs there, so
+    /// that the next one is made from it too; else in the whole store.
+    private func show(written path: String) {
+        entriesChanged()
+        let isListed = section != .sync && section != .health && entryRows.contains { $0.path == path }
+        if !isListed { section = .all }
+        if !entryRows.contains(where: { $0.path == path }) { filter = "" }
+        if selection == path { detail.show(selectedEntry) } else { select(path) }
     }
 
     // MARK: Two-factor codes
@@ -162,8 +180,8 @@ extension ManagerModel {
     /// empty, and the folders are offered as it is typed.
     /// `name` starts the name field: what was typed in the search panel.
     func newEntry(named name: String = "") {
-        guard screen == .main, sheet == nil else { return }
-        form = nil
+        // An entry being edited or an export on screen is not dropped for it.
+        guard screen == .main, sheet == nil, form == nil, importing == nil else { return }
         var folder = ""
         if case .folder(let current) = section { folder = current }
         let devFolders = Set(vault.entries.filter(\.isDevSecret).map(\.folder)).filter { !$0.isEmpty }
@@ -200,20 +218,10 @@ extension ManagerModel {
         Task {
             let path = new.trimmedPath
             guard await new.saving.completes({ try await vault.add(path, new.secret) }) else { return }
-            sheet = nil
             lastCreatedFolder = new.folder
-            // Show the new entry where it landed: in the same list when
-            // it belongs there, so that the next one is made from it too.
-            let staysHere =
-                switch section {
-                case .all: true
-                case .dev: new.kind == .dev
-                case .folder(let folder): FolderTree.contains(folder, new.folder)
-                default: false
-                }
-            if !staysHere { section = .all }
+            closeSheet(after: new.saving)
             filter = ""
-            select(path)
+            show(written: path)
         }
     }
 
@@ -227,29 +235,39 @@ extension ManagerModel {
 
     func askDelete() {
         guard let entry = selectedEntry, sheet == nil, form == nil else { return }
-        sheet = .delete(entry)
+        sheet = .delete(DeleteEntryModel(entry: entry))
     }
 
     func confirmDelete() {
-        guard case .delete(let entry) = sheet else { return }
+        guard case .delete(let delete) = sheet else { return }
+        let path = delete.entry.path
         // The line below takes the place of the one that goes.
-        let next = entryRows.map(\.path).neighbour(of: entry.path)
+        let next = entryRows.map(\.path).neighbour(of: path)
         Task {
-            do {
-                try await vault.remove(entry.path)
-                sheet = nil
-                select(next)
-            } catch {
-                sheet = nil
-                detail.fail(Failure(error), for: entry)
-            }
+            guard await delete.work.completes({ try await vault.remove(path) }) else { return }
+            closeSheet(after: delete.work)
+            if selection == path { select(next) }
         }
     }
 
+    // MARK: Closing a sheet
+
+    /// What `ESC`, the cancel button and a click beside the sheet do.
     func closeSheet() {
         // A plan being asked for, or a move being made, decides itself.
         if case .tidy = sheet { return closeTidy() }
+        // What is being written cannot be taken back: the sheet waits for it,
+        // and says how it went.
+        guard !isSheetWorking else { return }
         sheet = nil
+    }
+
+    var isSheetWorking: Bool { sheet?.work?.isRunning == true }
+
+    /// Takes away the sheet whose work just ended. Not the one in its place:
+    /// Chjave may have locked meanwhile, and been opened again.
+    func closeSheet(after work: Work) {
+        if sheet?.work === work { sheet = nil }
     }
 
     // MARK: History
@@ -286,10 +304,10 @@ extension ManagerModel {
     func confirmRestore() {
         guard case .restore(let history) = sheet else { return }
         Task {
-            if await history.restore() {
-                sheet = nil
-                detail.reload()
-            }
+            guard await history.restore() else { return }
+            closeSheet(after: history.restoring)
+            health.markStale()
+            if detail.entry?.path == history.entry.path { detail.reload() }
         }
     }
 
@@ -328,8 +346,8 @@ extension ManagerModel {
     /// Opens the choice between the two versions of what both sides
     /// changed.
     func openConflict() {
-        guard screen == .main, form == nil else { return }
-        if case .conflict = sheet { return }
+        // Whatever sheet is open, it holds something the person is doing.
+        guard screen == .main, form == nil, sheet == nil, importing == nil else { return }
         let conflict = ConflictModel(services: services)
         sheet = .conflict(conflict)
         conflict.open { [weak self] in self?.closeSheet() }
@@ -338,11 +356,11 @@ extension ManagerModel {
     func confirmSettle() {
         guard case .conflict(let conflict) = sheet else { return }
         Task {
-            if await conflict.save() {
-                if case .conflict = sheet { sheet = nil }
-                detail.reload()
-                await journal.refresh()
-            }
+            guard await conflict.save() else { return }
+            closeSheet(after: conflict.saving)
+            health.markStale()
+            detail.reload()
+            await journal.refresh()
         }
     }
 

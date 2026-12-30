@@ -122,7 +122,9 @@ fn start_forgetting(text: &str, seconds: u64) -> io::Result<()> {
     if let Some(mut stdin) = child.stdin.take() {
         writeln!(stdin, "{seconds}\n{}", fingerprint(text))?;
     }
-    // The child is not waited for: it outlives this process.
+    // It outlives a command. `chjave mcp` outlives it, and has to see it end:
+    // it would otherwise stay in the list of processes.
+    thread::spawn(move || child.wait());
     Ok(())
 }
 

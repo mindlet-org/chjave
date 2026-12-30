@@ -9,7 +9,7 @@ struct ReadyStep: View {
         StepTitle(title: "Everything is here.")
         VStack(spacing: 0) {
             Rule(strong: true)
-            line(done: true, title: "Repository fetched", detail: "\(setup.entryCount) entries, \(setup.folderCount) folders.")
+            line(done: true, title: "Repository fetched", detail: setup.found)
             if let key = setup.key {
                 line(done: true, title: "Key \(key.shortId)")
             }
@@ -20,7 +20,7 @@ struct ReadyStep: View {
             .buttonStyle(.chjave)
     }
 
-    private func line(done: Bool, title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
+    private func line(done: Bool, title: LocalizedStringKey, detail: String? = nil) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 Icon(done ? .Icons.check : .Icons.warn, size: 16)
@@ -33,7 +33,7 @@ struct ReadyStep: View {
                         .font(.inter(17))
                         .foregroundStyle(.ink)
                     if let detail {
-                        Text(detail)
+                        Text(verbatim: detail)
                             .font(.inter(15))
                             .foregroundStyle(.secondaryInk)
                     }

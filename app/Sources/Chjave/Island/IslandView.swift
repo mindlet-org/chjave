@@ -1,3 +1,4 @@
+import ChjaveKit
 import SwiftUI
 
 /// The island: what Chjave says around the notch of the screen after a copy.
@@ -57,8 +58,8 @@ struct IslandView: View {
             // A `ZStack` and not a `Group`: with nothing to count down, the
             // right side must still take its room.
             ZStack {
-                if state.notice == nil, let banner = state.banner, banner.copy?.expiresAt != nil {
-                    Countdown(banner: banner, showsSeconds: isOpen)
+                if state.notice == nil, let banner = state.banner, let expiresAt = banner.copy?.expiresAt {
+                    Countdown(banner: banner, expiresAt: expiresAt, showsSeconds: isOpen)
                 }
             }
             .padding(.trailing, 15)
@@ -100,14 +101,15 @@ private func second(_ text: String) -> some View {
 /// empties, and the seconds beside it while the island is open.
 private struct Countdown: View {
     let banner: ClipboardModel.Banner
+    let expiresAt: Date
     let showsSeconds: Bool
 
     var body: some View {
-        // Redrawn five times a second: the outline empties smoothly.
-        TimelineView(.periodic(from: .now, by: 0.2)) { timeline in
+        // The outline is so small that a second takes less than a point of it.
+        TimelineView(.countdown(to: expiresAt)) { timeline in
             HStack(spacing: 8) {
                 if showsSeconds {
-                    Text(verbatim: "\(seconds(at: timeline.date))")
+                    Text(verbatim: "\(expiresAt.secondsLeft(at: timeline.date))")
                         .font(Theme.mono(11))
                         .monospacedDigit()
                         .foregroundStyle(Color.onInverseSecondary)
@@ -116,10 +118,6 @@ private struct Countdown: View {
                 SquareTimer(fraction: banner.remaining(at: timeline.date))
             }
         }
-    }
-
-    private func seconds(at now: Date) -> Int {
-        max(Int((banner.copy?.expiresAt?.timeIntervalSince(now) ?? 0).rounded(.up)), 0)
     }
 }
 

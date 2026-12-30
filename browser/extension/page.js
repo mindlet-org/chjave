@@ -28,7 +28,7 @@
   const USERNAME =
     /\b(user|username|userid|uid|login|log in|sign in|signin|email|e mail|mail|courriel|identifiant|identifier|account|compte|utilisateur|pseudo|pseudonyme|member|membre|customer|client)\b/;
   const NOT_A_USERNAME =
-    /\b(search|query|recherche|rechercher|newsletter|subscribe|abonner|first|last|full|prenom|company|societe|phone|city|ville|message|subject|sujet|comment|commentaire|url|domain|domaine)\b/;
+    /\b(search|query|recherche|rechercher|newsletter|subscribe|abonner|first|last|full|prenom|company|societe|city|ville|message|subject|sujet|comment|commentaire|url|domain|domaine)\b/;
 
   /** "loginEmail_1", "Prénom" → "login email 1", "prenom". */
   function plain(text) {
@@ -228,7 +228,7 @@
     return element.value !== "";
   }
 
-  /** A form that would send the password where others can read it. */
+  /** A form that would send a password or a code where others can read it. */
   function leaksInClear(field) {
     if (location.protocol !== "https:" || !field?.form) return false;
     const action = attribute(field.form, "action");
@@ -246,7 +246,9 @@
    */
   function fill(values, origin) {
     if (self.origin !== origin) return { problem: "page_changed" };
-    if (leaksInClear(choose().password)) return { problem: "clear_form" };
+    const { password, code } = choose();
+    const secret = values.otp === undefined ? [password] : [password, ...code];
+    if (secret.some(leaksInClear)) return { problem: "clear_form" };
 
     const filled = [];
     // The fields are found again each time: a page may draw its form anew

@@ -12,7 +12,7 @@
 //! person may have put it in another folder: its commits are written that
 //! way, and read back with the folder in front.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
@@ -26,6 +26,7 @@ use crate::files::write_atomically;
 use crate::git::{Commit, Repository, SyncReport, SyncStatus};
 use crate::store::{Store, files_in, write_ids};
 use crate::text::plain;
+use crate::turn::Turn;
 
 /// Where a space keeps the public keys of its people, so that nobody has to
 /// send a file: hidden, so `pass` does not take it for a folder of entries.
@@ -71,15 +72,6 @@ impl Space {
         store
             .space_of(path)
             .is_ok_and(|space| space.folder == self.folder)
-    }
-
-    /// True when `path`, an entry or a folder, belongs to the folder of
-    /// this space.
-    fn holds(&self, path: &str) -> bool {
-        self.is_store()
-            || path
-                .strip_prefix(&self.folder)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     }
 }
 
@@ -237,28 +229,35 @@ impl Store {
     /// each space, to name things as that space knows them. A store without
     /// Git is still a store: nothing happens.
     pub(crate) fn record(&self, files: &[&Path], message: impl Fn(&Space) -> String) -> Result<()> {
-        let spaces = match self.spaces() {
-            Ok(spaces) => spaces,
-            Err(Error::GitMissing) => return Ok(()),
-            Err(error) => return Err(error),
-        };
-        let mut by_space: BTreeMap<usize, Vec<&Path>> = BTreeMap::new();
+        let mut by_space: BTreeMap<String, (Space, Vec<&Path>)> = BTreeMap::new();
+        // Most of the time, all in one folder: its space is looked for once.
+        let mut known: HashMap<&Path, String> = HashMap::new();
         for file in files {
-            let name = self.name_of(file);
-            // The store holds everything: the folder that holds it too wins.
-            let index = spaces
-                .iter()
-                .enumerate()
-                .skip(1)
-                .find(|(_, space)| space.holds(&name))
-                .map_or(0, |(index, _)| index);
-            by_space.entry(index).or_default().push(file);
+            let folder = file.parent().unwrap_or(file);
+            let name = match known.get(folder) {
+                Some(name) => name.clone(),
+                None => {
+                    let space = match self.space_of(&self.name_of(folder)) {
+                        Ok(space) => space,
+                        Err(Error::GitMissing) => return Ok(()),
+                        Err(error) => return Err(error),
+                    };
+                    let name = space.folder.clone();
+                    by_space
+                        .entry(name.clone())
+                        .or_insert_with(|| (space, Vec::new()));
+                    known.insert(folder, name.clone());
+                    name
+                }
+            };
+            if let Some((_, files)) = by_space.get_mut(&name) {
+                files.push(file);
+            }
         }
-        // The spaces first, the store last: when an entry leaves the store
-        // for a space, it is safe there before it is gone from here.
-        for (index, files) in by_space.into_iter().rev() {
-            let space = &spaces[index];
-            space.repository.commit(&files, &message(space))?;
+        // The spaces first, the store ("") last: when an entry leaves the
+        // store for a space, it is safe there before it is gone from here.
+        for (space, files) in by_space.into_values().rev() {
+            space.repository.commit(&files, &message(&space))?;
         }
         Ok(())
     }
@@ -288,9 +287,33 @@ impl Store {
     /// both files are kept.
     fn sync_space(&self, space: &Space) -> Result<SyncReport> {
         match space.repository.sync() {
+            Err(Error::Conflict) if space.repository.conflicts()?.is_empty() => {
+                self.merge_settled(space)
+            }
             Err(Error::Conflict) if self.settle_files_alone(space)? => space.repository.sync(),
             result => result,
         }
+    }
+
+    /// Both sides agree on every file, yet replaying this machine's commits
+    /// stops: a conflict was settled here, then the remote moved on before
+    /// it was told. The settled commits are kept as they are, and the two
+    /// histories joined.
+    fn merge_settled(&self, space: &Space) -> Result<SyncReport> {
+        let repository = &space.repository;
+        let received = repository.waiting()?;
+        {
+            let _turn = Turn::take();
+            repository
+                .begin_merge()
+                .and_then(|()| repository.finish_merge("Merge what came meanwhile"))
+                .inspect_err(|_| repository.abort_merge())?;
+        }
+        let report = repository.sync()?;
+        Ok(SyncReport {
+            received: [report.received, received].concat(),
+            sent: report.sent,
+        })
     }
 
     /// Where every space stands against its remote. No network.
@@ -734,7 +757,7 @@ impl Store {
 
 /// What `work` gives for each of `items`, in their order, with up to
 /// `at_once` of them under way at the same time.
-fn side_by_side<T: Sync, R: Send>(
+pub(crate) fn side_by_side<T: Sync, R: Send>(
     items: &[T],
     at_once: usize,
     work: impl Fn(&T) -> R + Sync,

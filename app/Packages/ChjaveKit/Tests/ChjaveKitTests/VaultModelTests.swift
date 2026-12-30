@@ -87,6 +87,7 @@ struct VaultModelTests {
         #expect(model.listFolder(of: "vela/clients/deep") == "vela/clients")
         #expect(model.sharedFolders == ["vela/clients"])
         #expect(model.entries(decidedBy: "vela").map(\.path) == ["vela/site"])
+        #expect(model.entries(decidedBy: "").map(\.path) == ["mail", "vela/site"])
     }
 
     @Test func aFolderHoldsItsSubfolders() async throws {
@@ -101,9 +102,17 @@ struct VaultModelTests {
         let model = try model("mail", "site")
         await model.refresh()
         await #expect(throws: VaultError.EntryExists(path: "site")) {
-            try await model.update("mail", .with(password: "new"), movingTo: "site")
+            try await model.update("mail", from: .with(), to: .with(password: "new"), movingTo: "site")
         }
         #expect(model.entries.map(\.path) == ["mail", "site"])
+    }
+
+    @Test func anEntryThatCannotBeReadDoesNotHideTheOthers() async throws {
+        let model = try model("mail", "site")
+        let read = try await model.readAll(["mail", "site", "gone"])
+        #expect(read.map(\.path) == ["mail", "site", "gone"])
+        #expect(read.allSatisfy { $0.secret == nil && $0.failure != nil })
+        #expect(read.last?.failure == .EntryNotFound(path: "gone"))
     }
 
     @Test func aStoreWithoutARemoteStaysHere() async throws {

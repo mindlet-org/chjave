@@ -9,6 +9,7 @@ import SwiftUI
 struct EntryListView: View {
     @Environment(PhoneVault.self) private var vault
     @State private var query = ""
+    @State private var search = EntrySearch()
     @State private var isCreating = false
     @State private var isSettling = false
     @State private var isShowingSpace = false
@@ -75,7 +76,7 @@ struct EntryListView: View {
         .scrollContentBackground(.hidden)
         .background(Color.paper)
         .overlay {
-            if vault.entries.isEmpty, vault.syncActivity != .syncing {
+            if vault.isLoaded, vault.entries.isEmpty, vault.syncActivity != .syncing {
                 ContentUnavailableView("No entries yet", image: "Icons/folder")
             } else if hits.isEmpty, isSearching {
                 ContentUnavailableView.search(text: query)
@@ -166,10 +167,8 @@ struct EntryListView: View {
     /// The entries to show: those of the folder itself, or what the search
     /// finds in it and in its subfolders.
     private func hits(in entries: [Entry]) -> [SearchHit] {
-        if isSearching { return searchEntries(entries: entries, query: query) }
-        return entries
-            .filter { folder == nil || $0.folder == folder }
-            .map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
+        if isSearching { return search.hits(in: entries, for: query) }
+        return entries.filter { folder == nil || $0.folder == folder }.map { SearchHit(entry: $0) }
     }
 
     private func header(_ title: SystemLabel, count: Int) -> some View {

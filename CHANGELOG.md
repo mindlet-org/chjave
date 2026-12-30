@@ -6,6 +6,72 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-30
+
+Chjave rests when nothing changes, finds faster, and writes what was asked or nothing.
+
+### Changed
+
+- **The Mac app rests while its window is open.** The 2FA codes had the whole window computed
+  again every second: 5 % of a core here with six codes on screen, 10 to 20 % on another Mac.
+  They are now drawn when they change: 0.2 %, with six codes or thirty-two.
+- **The search is 2 to 25 times faster**, everywhere. In 2,000 entries, `github 3` takes 0.02 ms
+  instead of 0.56, and a typo such as `gthb` 0.1 ms instead of 2.3. It finds the same entries.
+- **What opens several entries at once opens them side by side**: the health check, the 2FA
+  codes of a folder, `chjave run`. One that cannot be read no longer hides the others.
+- **On the iPhone, a password shown on screen is masked again** after 30 seconds, and as soon as
+  the app is left. It is copied with its button, which empties the clipboard later and keeps it
+  on this iPhone, and no longer by selecting its text. The notes have the same button.
+- **On the iPhone, an entry counts as used when something of it is copied**, not when it is
+  opened to look at it.
+
+### Fixed
+
+In the store, whatever the app:
+
+- **A change that Git cannot record is undone.** The entry was left written, out of the history
+  and never sent.
+- **Saving an entry only writes the fields that were changed.** A password received while the
+  form was open is no longer replaced by the old one.
+- **`GitHub` can be renamed `github`.** On a disk that takes one for the other, the entry was
+  said to exist already.
+- **A conflict that was settled is sent** even when the repository moved on in the meantime.
+- **A file that is not text is never written again**, which would have damaged it: Chjave says
+  so and leaves it as it is.
+
+On the Mac:
+
+- **A window that is working is not closed under its work**: an import, a share or a deletion
+  goes to its end, and says how it went.
+- **An entry just created, renamed or moved is the one selected**, in a list that shows it.
+- **What a sync brings shows at once** in the entry, the folder and the history on screen.
+- **Sharing the whole store says how many entries it opens**, those of its folders included.
+- **VoiceOver says what was copied**, which card or box is chosen, and names the stars.
+
+On the iPhone:
+
+- **Face ID can be turned on again** once the faces of the iPhone changed, or when it was
+  declined during the setup: unlock with the passphrase, and it takes over.
+- ***Lock now* stays locked**, and Face ID no longer fails by itself when the vault locks while
+  the app is behind.
+- **The app switcher hides everything**, the open sheets included.
+- **The vault closes in time even if the app does not come back**, and a sync held by a network
+  that lets nothing through gives up after 30 seconds.
+- **AutoFill learns the new site of an entry changed elsewhere** when the change came in the
+  background, and answers a page only once.
+- **A two-factor setup that cannot be read is said to be so**, instead of a button that did
+  nothing.
+- **Keys and messages that other programs write in a rarer way are read**: a number that starts
+  with a zero in a key of GnuPG, some RSA messages.
+- **VoiceOver spells passwords and codes**, says when a password is hidden and what was copied.
+
+In the terminal and for the assistants:
+
+- **An assistant that moves an entry to a folder other people read is stopped** until you
+  agree. It no longer damages a key file by editing it, and is told when it gives the wrong
+  kind of value.
+- **`chjave run` removes its key files whatever stops it**, and hands them over byte for byte.
+
 ## [0.8.0] - 2026-12-29
 
 Chjave needs nothing else on a Mac: someone who never used `pass` opens it, and is set up.

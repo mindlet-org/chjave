@@ -15,17 +15,18 @@ final class EntryFormModel: EntryForm {
     /// place of the line that sums up the current setup.
     var isEditingOtp: Bool
 
-    private let savedPassword: String
+    /// What the form was opened on: only what differs from it is saved.
+    let opened: SecretData
 
     init(entry: Entry, secret: SecretData) {
         self.entry = entry
         isDevSecret = secret.isDevSecret || entry.isDevSecret
         isEditingOtp = secret.otpUri?.nonBlank == nil
-        savedPassword = secret.password
+        opened = secret
         super.init(path: entry.path, draft: SecretDraft(secret))
     }
 
-    var passwordChanged: Bool { password.text != savedPassword }
+    var passwordChanged: Bool { password.text != opened.password }
 
     /// Changing the name moves the entry.
     var pathChanged: Bool { trimmedPath != entry.path }

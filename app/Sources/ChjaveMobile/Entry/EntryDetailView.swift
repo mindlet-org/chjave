@@ -13,8 +13,10 @@ struct EntryDetailView: View {
 
     @State private var secret: SecretData?
     @State private var failure: String?
-    @State private var isRevealed = false
+    @State private var reveal = Reveal()
     @State private var isEditing = false
+    /// Wide enough for its two words, at any size of text.
+    @ScaledMetric private var codeWidth = 130.0
 
     init(path: String) {
         _path = State(initialValue: path)
@@ -73,16 +75,27 @@ struct EntryDetailView: View {
             }
         }
         .task { await load() }
+        .onChange(of: vault.news) { _, news in
+            // Changed on another device, renamed or deleted there.
+            guard let news, news.mayConcern(path) || vault.entry(at: path) == nil else { return }
+            Task { await load() }
+        }
+        .whenLeft(reveal.hide)
     }
 
     private func load() async {
         do {
             secret = try await vault.read(path)
             failure = nil
-        } catch VaultError.KeyMissing where vault.waitingKey(in: vault.space(of: folder)) != nil {
-            failure = String(localized: "Someone in the space has to check your key first: call them.")
         } catch {
-            failure = describe(error)
+            // What was there before may no longer be true.
+            secret = nil
+            failure =
+                if case VaultError.KeyMissing = error, vault.waitingKey(in: vault.space(of: folder)) != nil {
+                    String(localized: "Someone in the space has to check your key first: call them.")
+                } else {
+                    describe(error)
+                }
         }
     }
 
@@ -92,14 +105,12 @@ struct EntryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 FieldRow(label: "Password") {
-                    Text(verbatim: EntryField.password.display(in: secret, revealed: isRevealed))
+                    FieldText(field: .password, secret: secret, isRevealed: reveal.isOn)
                         .font(.mono(17, weight: .regular, relativeTo: .body))
                         .foregroundStyle(.ink)
-                        .textSelection(.enabled)
-                        .privacySensitive()
                 } trailing: {
-                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
-                        isRevealed.toggle()
+                    IconButton(icon: reveal.isOn ? .Icons.eyeoff : .Icons.eye, label: reveal.isOn ? "Hide the password" : "Reveal the password") {
+                        reveal.toggle(for: Preferences.revealLifetime)
                     }
                     IconButton(icon: .Icons.copy, label: "Copy the password") {
                         vault.copy(secret.password, as: .password, of: path)
@@ -145,7 +156,12 @@ struct EntryDetailView: View {
                         Text(verbatim: secret.notes)
                             .font(.inter(16))
                             .foregroundStyle(.ink)
-                            .textSelection(.enabled)
+                    } trailing: {
+                        // Copied by hand, they would leave for the Mac and
+                        // stay: they often hold recovery codes.
+                        IconButton(icon: .Icons.copy, label: "Copy the notes") {
+                            vault.copy(secret.notes, as: .notes, of: path)
+                        }
                     }
                 }
                 NavigationLink(value: Route.history(path)) {
@@ -180,14 +196,14 @@ struct EntryDetailView: View {
                 vault.copy(secret.password, as: .password, of: path)
             }
             .buttonStyle(.chjave)
-            if secret.otpUri?.nonBlank != nil {
+            if OtpCode.from(secret.otpUri) != nil {
                 Button("2FA code") {
                     if let code = OtpCode.from(secret.otpUri) {
                         vault.copy(code.code, as: .code, of: path)
                     }
                 }
                 .buttonStyle(.chjave(.secondary))
-                .frame(maxWidth: 130)
+                .frame(maxWidth: codeWidth)
             }
         }
         .padding(.horizontal, 20)

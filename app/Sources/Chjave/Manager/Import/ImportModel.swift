@@ -41,6 +41,10 @@ final class ImportModel {
     let file: URL
     let preview: ImportPreview
     private(set) var lines: [Line] = []
+    /// The folders a line can go to: those of the store, and those the
+    /// file proposes. The first four answer `⌘1` to `⌘4`. Every line offers
+    /// them: worked out once, when a line changes folder.
+    private(set) var folders: [String] = []
     private(set) var selection = 0
     private let work = Work()
 
@@ -86,15 +90,12 @@ final class ImportModel {
     var existingCount: Int { lines.count { $0.state == .existing } }
     var unreadableCount: Int { lines.count { $0.state == .unreadable || $0.state == .notALogin } }
 
-    /// The folders a line can go to: those of the store, and those the
-    /// file proposes. The first four answer `⌘1` to `⌘4`.
-    var folders: [String] {
+    private func makeFolders() -> [String] {
         let proposed = Dictionary(grouping: lines.filter(\.canImport), by: \.folder)
             .sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
             .map(\.key)
-        var all = proposed
-        for folder in vault.folders where !all.contains(folder) { all.append(folder) }
-        return all.filter { !$0.isEmpty }
+        let known = Set(proposed)
+        return (proposed + vault.folders.filter { !known.contains($0) }).filter { !$0.isEmpty }
     }
 
     // MARK: Choosing
@@ -132,7 +133,6 @@ final class ImportModel {
 
     /// `⌘1` to `⌘4`: one of the first folders, for the selected line.
     func fileSelected(inFolderNumber number: Int) {
-        let folders = folders
         guard folders.indices.contains(number - 1) else { return }
         file(selection, in: folders[number - 1])
     }
@@ -149,6 +149,7 @@ final class ImportModel {
             if wasNew, lines[index].state == .existing { lines[index].isOn = false }
             seen.insert(path)
         }
+        folders = makeFolders()
     }
 
     // MARK: Writing

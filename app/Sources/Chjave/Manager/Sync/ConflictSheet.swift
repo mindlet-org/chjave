@@ -51,7 +51,7 @@ struct ConflictSheet: View {
                 }
             }
         } buttons: {
-            ActionButton(title: .conflictLater, kind: .secondary, key: "ESC") { model.closeSheet() }
+            CancelButton(title: .conflictLater, model: model)
             ActionButton(title: .conflictConfirm, key: "⌘↵") { model.confirmSettle() }
                 .disabled(conflict.items.isEmpty || conflict.saving.isRunning)
         }

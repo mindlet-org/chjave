@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::{Store, files_in};
 use crate::error::{Error, Result};
 use crate::files::{Before, put_back};
+use crate::turn::Turn;
 
 impl Store {
     /// Deletes a folder: its entries, those of its subfolders, and the
@@ -53,6 +54,7 @@ impl Store {
     /// Deletes `files`, all there is of `name` (an entry or a folder), in
     /// one change. If it cannot be recorded, every file comes back.
     pub(super) fn delete(&self, files: Vec<PathBuf>, name: &str) -> Result<()> {
+        let _turn = Turn::take();
         let before: Vec<Before> = files
             .iter()
             .map(|file| Before::of(file))

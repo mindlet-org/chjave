@@ -30,8 +30,7 @@ struct AddPersonSheet: View {
                 }
             }
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
-                .disabled(add.step == .working)
+            CancelButton(model: model)
             if add.step != .key {
                 ActionButton(title: confirmTitle, key: "⌘↵") { model.confirmAddPerson() }
                     .disabled(!add.canConfirm)
@@ -234,8 +233,7 @@ struct RemovePersonSheet: View {
         } info: {
             EmptyView()
         } buttons: {
-            ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
-                .disabled(remove.isWorking)
+            CancelButton(model: model)
             ActionButton(
                 title: remove.checked.isEmpty ? .shareRemoveConfirmPlain : .shareRemoveConfirm(count: remove.checked.count),
                 kind: .danger, key: "⌘⌫"

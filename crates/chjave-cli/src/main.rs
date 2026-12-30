@@ -25,6 +25,7 @@ mod suggest;
 use chjave_core::dev::quote;
 
 use std::env;
+use std::ffi::OsString;
 use std::process::ExitCode;
 
 use clap::FromArgMatches;
@@ -39,7 +40,12 @@ use crate::messages::Messages;
 use crate::style::Paint;
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = env::args().collect();
+    // What is not text only matters to `chjave run`, which hands it over.
+    let raw: Vec<OsString> = env::args_os().collect();
+    let arguments: Vec<String> = raw
+        .iter()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
 
     // The background process that clears the clipboard is this same
     // program: it must not read a command line or say anything.
@@ -77,7 +83,7 @@ fn main() -> ExitCode {
 
     let mut command = cli::command(&m, commands::help::overview(&m, out.paint()));
     let cli = match command
-        .try_get_matches_from_mut(&arguments)
+        .try_get_matches_from_mut(&raw)
         .and_then(|matches| Cli::from_arg_matches(&matches))
     {
         Ok(cli) => cli,

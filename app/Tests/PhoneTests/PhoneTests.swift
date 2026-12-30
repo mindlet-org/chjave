@@ -56,10 +56,13 @@ final class PhoneTests: XCTestCase {
         let ios = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         let chjave = ios.switches.matching(NSPredicate(format: "label BEGINSWITH 'Chjave'")).firstMatch
         XCTAssert(chjave.waitForExistence(timeout: 20), ios.debugDescription)
-        chjave.switches.firstMatch.exists ? chjave.switches.firstMatch.tap() : chjave.tap()
+        let turn = chjave.switches.firstMatch.exists ? chjave.switches.firstMatch : chjave
+        turn.tap()
 
         // The screen of Chjave that iOS then shows: it lives in Settings.
         let read = ios.buttons.matching(NSPredicate(format: "label IN %@", ["Read the sites", "Lire les sites"])).firstMatch
+        // Settings ignores a touch while it is still sliding in.
+        if !read.waitForExistence(timeout: 8), turn.value as? String == "0" { turn.tap() }
         XCTAssert(read.waitForExistence(timeout: 20), ios.debugDescription)
         sleep(1)
         picture("8-first")

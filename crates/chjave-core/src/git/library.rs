@@ -13,7 +13,7 @@ use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 
 use data_encoding::BASE64_NOPAD;
 use git2::build::{CheckoutBuilder, RepoBuilder};
@@ -25,10 +25,12 @@ use git2::{
 use zeroize::Zeroizing;
 
 use super::{
-    Commit, Conflict, Side, SyncReport, SyncStatus, Version, last_exchange, without_credentials,
+    Commit, Conflict, Side, SyncReport, SyncStatus, Version, is_noise, last_exchange,
+    without_credentials,
 };
 use crate::change::{UNSHARE, passwords_to_change};
 use crate::error::{Error, Result};
+use crate::turn::Turn;
 
 /// How this device proves who it is to the remotes: that of the store, and
 /// those of its shared folders.
@@ -243,7 +245,12 @@ impl Library {
             .include_untracked(true)
             .recurse_untracked_dirs(false)
             .include_ignored(false);
-        status.uncommitted = repository.statuses(Some(&mut options)).map_err(git)?.len() as u32;
+        status.uncommitted = repository
+            .statuses(Some(&mut options))
+            .map_err(git)?
+            .iter()
+            .filter(|file| !is_noise(&String::from_utf8_lossy(file.path_bytes())))
+            .count() as u32;
         status.remote_url = remote_url(&repository);
         status.last_sync = last_exchange(&self.root);
         Ok(status)
@@ -373,6 +380,7 @@ impl Library {
             (None, _) => Vec::new(),
         };
         if let (Some(remote), false) = (remote, received.is_empty()) {
+            let _turn = Turn::take();
             let ahead = match local {
                 Some(local) => repository.graph_ahead_behind(local, remote).map_err(git)?.0,
                 None => 0,
@@ -392,6 +400,14 @@ impl Library {
             self.push(&repository, &tracked)?;
         }
         Ok(SyncReport { received, sent })
+    }
+
+    pub fn waiting(&self) -> Result<Vec<Commit>> {
+        let repository = self.open()?;
+        match upstream(&repository).and_then(|tracked| tracked.target) {
+            Some(remote) => commits(&repository, remote, head_commit(&repository)),
+            None => Ok(Vec::new()),
+        }
     }
 
     pub fn log(&self, limit: usize, path: Option<&Path>) -> Result<Vec<Commit>> {
@@ -475,10 +491,12 @@ impl Library {
         let mut touched = Vec::new();
         for commit in history(&repository, head, None)? {
             let commit = commit?;
+            let mut files = changed_files(&repository, &commit)?;
+            // In a merge, only what is on neither side as it is there: the
+            // files someone settled.
             if commit.parent_count() > 1 {
-                continue;
+                files.retain(|file| touches(&commit, Path::new(file)));
             }
-            let files = changed_files(&repository, &commit)?;
             touched.push((describe(&commit), files));
         }
         Ok(touched)
@@ -765,13 +783,17 @@ impl Library {
             .map_err(git)?;
         let committer = self.signature(repository)?;
         while let Some(operation) = rebase.next() {
-            let stopped = operation.is_err()
-                || repository
-                    .index()
-                    .map_or(true, |index| index.has_conflicts());
-            if stopped {
+            let is_conflict = repository
+                .index()
+                .map_or(true, |index| index.has_conflicts());
+            let stopped = operation.err();
+            if is_conflict || stopped.is_some() {
                 let _ = rebase.abort();
-                return Err(Error::Conflict);
+                return Err(match stopped {
+                    // A file changed by something else, a full disk.
+                    Some(error) if !is_conflict => git(error),
+                    _ => Error::Conflict,
+                });
             }
             if let Err(error) = rebase.commit(None, &committer, None) {
                 // A commit the remote already has is skipped, as Git does.
@@ -801,6 +823,7 @@ impl Library {
         exchange: &'a Exchange,
         work: impl FnOnce(RemoteCallbacks<'a>) -> std::result::Result<T, git2::Error>,
     ) -> Result<T> {
+        give_up_on_silence();
         let mut callbacks = RemoteCallbacks::new();
         let access = &self.access;
         let (ssh, https) = access.login(url);
@@ -870,6 +893,28 @@ impl Library {
             network(error)
         })
     }
+}
+
+/// How long a remote may take to accept a connection, then to say something,
+/// in milliseconds.
+const TO_CONNECT: i32 = 10_000;
+const TO_ANSWER: i32 = if cfg!(test) { 500 } else { 30_000 };
+
+/// By itself libgit2 waits for ever: on a network that lets nothing through,
+/// a sync would keep its turn until the app is closed, and every change after
+/// it would wait.
+fn give_up_on_silence() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: each writes an integer of libgit2, read when a connection
+        // is made. Every connection of this process comes through here first,
+        // and `Once` makes the others wait until both are written.
+        unsafe {
+            // They cannot fail, says libgit2.
+            let _ = git2::opts::set_server_connect_timeout_in_milliseconds(TO_CONNECT);
+            let _ = git2::opts::set_server_timeout_in_milliseconds(TO_ANSWER);
+        }
+    });
 }
 
 /// The address of a remote, as it is written in the repository.
@@ -975,7 +1020,8 @@ fn describe(commit: &git2::Commit<'_>) -> Commit {
     Commit {
         id: commit.id().to_string(),
         author: String::from_utf8_lossy(commit.author().name_bytes()).into_owned(),
-        date: commit.time().seconds().max(0) as u64,
+        // When it was made, not when a sync replayed it.
+        date: commit.author().when().seconds().max(0) as u64,
         message: commit
             .summary()
             .ok()
@@ -1119,6 +1165,8 @@ fn network(error: git2::Error) -> Error {
         "failed to resolve",
         "could not resolve",
         "timed out",
+        // The same, in the words of libssh2.
+        "timeout expired",
         "network is unreachable",
         "network is down",
         "no route to host",
@@ -1192,6 +1240,22 @@ mod tests {
         fs::remove_file(&lock).unwrap();
         repository.commit(&[&second], "Add second").unwrap();
         assert_eq!(repository.log(5, Some(Path::new("first.gpg"))).unwrap(), []);
+    }
+
+    #[test]
+    fn a_remote_that_says_nothing_is_not_waited_for() {
+        // Accepts the connection, then stays silent, as a captive network does.
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        for scheme in ["http", "ssh"] {
+            let url = format!("{scheme}://git@{}/store.git", silent.local_addr().unwrap());
+            let destination = folder.path().join(scheme);
+            let failure = Library::clone_from(&url, destination, Arc::default()).err();
+            assert!(
+                matches!(failure, Some(Error::Offline)),
+                "{scheme}: {failure:?}"
+            );
+        }
     }
 
     #[test]

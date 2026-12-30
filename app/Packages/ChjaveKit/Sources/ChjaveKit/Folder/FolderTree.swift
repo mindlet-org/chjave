@@ -84,4 +84,9 @@ public enum FolderTree {
     public static func contains(_ folder: String, _ other: String) -> Bool {
         other == folder || other.hasPrefix(folder + "/")
     }
+
+    /// The same, where "" is the store itself: all is under it.
+    public static func covers(_ folder: String, _ other: String) -> Bool {
+        folder.isEmpty || contains(folder, other)
+    }
 }

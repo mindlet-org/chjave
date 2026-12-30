@@ -31,6 +31,8 @@ struct Failure: Equatable {
             self.init(label: .errorLabelEntry, title: .errorEntryNotFoundTitle(path: path), detail: .errorEntryNotFoundDetail)
         case .EntryExists(let path):
             self.init(label: .errorLabelEntry, title: .errorEntryExistsTitle(path: path), detail: .errorEntryExistsDetail)
+        case .NotText(let path):
+            self.init(label: .errorLabelEntry, title: .errorNotTextTitle(path: path), detail: .errorNotTextDetail)
         case .InvalidName:
             self.init(label: .errorLabelEntry, title: .errorInvalidNameTitle, detail: .errorInvalidNameDetail)
         case .GpgMissing:

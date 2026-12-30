@@ -63,9 +63,12 @@ struct EditView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { focus = .password }
-        // Showing or masking swaps the field: put the keyboard back in it.
-        // The new field only exists after this update: wait for it.
-        .onChange(of: form.password.isRevealed) { Task { focus = .password } }
+        // Showing or masking swaps the field: put the keyboard back in it, and
+        // leave it to another field that had it. The new one only exists after
+        // this update: wait for it.
+        .onChange(of: form.password.isRevealed) {
+            if focus == nil || focus == .password { Task { focus = .password } }
+        }
     }
 
     private var password: some View {
@@ -88,8 +91,8 @@ struct EditView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // The code of now: what a site asks for to finish turning codes on.
-                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                        Text(verbatim: OtpCode.from(address, at: timeline.date)?.spaced ?? "")
+                    LiveCode(address: address) { code in
+                        Text(verbatim: code?.spaced ?? "")
                             .font(Theme.mono(14, weight: .semibold))
                             .foregroundStyle(Color.ink)
                             .textSelection(.enabled)

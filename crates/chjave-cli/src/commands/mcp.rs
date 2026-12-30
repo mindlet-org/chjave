@@ -23,6 +23,7 @@ use std::io::{self, BufRead, Write};
 use chjave_core::clock::now;
 use chjave_core::dev::{Day, Expiry, is_variable_name};
 use chjave_core::generate::{Recipe, generate};
+use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
 use chjave_core::search::search;
 use chjave_core::secret::Secret;
@@ -30,6 +31,8 @@ use chjave_core::store::Entry;
 use serde_json::{Map, Value, json};
 use zeroize::Zeroizing;
 
+use super::edit::is_key_file;
+use super::mv::Effect;
 use super::show;
 use super::space::state;
 use super::sync::{send_after_change, sync_all};
@@ -37,6 +40,7 @@ use crate::clipboard;
 use crate::context::{Ctx, change_usage, load_usage};
 use crate::errors::explain;
 use crate::exit::{Exit, Failure, Outcome};
+use crate::readers;
 
 /// The protocol versions this server speaks, newest first. The client's
 /// is taken when it is one of them, else the newest.
@@ -51,14 +55,20 @@ variable names and expiry dates are not secret. Notes may be: read them (include
 when the person asks. Ask the person before deleting an entry.";
 
 pub fn run(ctx: &Ctx) -> Outcome {
-    let stdin = io::stdin();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        if line.trim().is_empty() {
+    let mut input = io::stdin().lock();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        // Bytes, not text: a message that is not UTF-8 gets its answer, and
+        // the next one is read.
+        if !matches!(input.read_until(b'\n', &mut line), Ok(1..)) {
+            break;
+        }
+        if line.trim_ascii().is_empty() {
             continue;
         }
-        let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(message) => handle(ctx, &message),
+        let reply = match serde_json::from_slice::<Value>(&line) {
+            Ok(message) => answer(ctx, &message),
             Err(_) => Some(error_reply(Value::Null, -32700, "Parse error")),
         };
         if let Some(reply) = reply {
@@ -70,6 +80,26 @@ pub fn run(ctx: &Ctx) -> Outcome {
         }
     }
     Ok(Exit::Ok)
+}
+
+/// The reply to a line: one message, or several at once (the versions of the
+/// protocol before 2025-06-18 allow it).
+fn answer(ctx: &Ctx, line: &Value) -> Option<Value> {
+    let invalid = || Some(error_reply(Value::Null, -32600, "Invalid Request"));
+    match line {
+        Value::Object(_) => handle(ctx, line),
+        Value::Array(messages) if !messages.is_empty() => {
+            let replies: Vec<Value> = messages
+                .iter()
+                .filter_map(|message| match message {
+                    Value::Object(_) => handle(ctx, message),
+                    _ => invalid(),
+                })
+                .collect();
+            (!replies.is_empty()).then_some(Value::Array(replies))
+        }
+        _ => invalid(),
+    }
 }
 
 /// The reply to one message. None for a notification, which has no id.
@@ -168,7 +198,8 @@ fn tools() -> Value {
             "name": "create_entry",
             "title": "Create an entry",
             "description": "Create an entry with a password generated on this Mac (never returned). \
-                The change is committed in the store and sent to its remote.",
+                The change is committed in the store and sent to its remote. shared_with names the \
+                other people who can read it, as its folder decides.",
             "inputSchema": { "type": "object", "required": ["path"], "properties": {
                 "path": path,
                 "username": { "type": "string" },
@@ -203,10 +234,13 @@ fn tools() -> Value {
         {
             "name": "move_entry",
             "title": "Rename or move an entry",
-            "description": "Give an entry another name or folder, as `pass mv`. Committed and sent.",
+            "description": "Give an entry another name or folder, as `pass mv`. Committed and sent. \
+                A folder decides who can read what it holds: a move that would let other people read \
+                the entry is refused, with their names. Ask the person, then use share.",
             "inputSchema": { "type": "object", "required": ["from", "to"], "properties": {
                 "from": path,
                 "to": { "type": "string", "description": "The new path: perso/github" },
+                "share": { "type": "boolean", "description": "The person agreed to the new readers (default false)" },
             } },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
         },
@@ -259,9 +293,15 @@ fn call(ctx: &Ctx, name: &str, args: &Value) -> Option<Result<Value, String>> {
     let verb = match name {
         "get_entry" | "copy_to_clipboard" => "show",
         "create_entry" => "add",
+        "update_entry" => "edit",
+        "move_entry" => "mv",
+        "delete_entry" => "rm",
         "sync" => "sync",
         _ => "status",
     };
+    if let Some(wrong) = wrong_type(name, args) {
+        return Some(Err(wrong));
+    }
     let outcome = match name {
         "list_entries" => list_entries(ctx, args),
         "get_entry" => get_entry(ctx, args),
@@ -364,7 +404,7 @@ fn get_entry(ctx: &Ctx, args: &Value) -> Answer {
     let mut answer = json!({
         "path": path,
         "username": secret.username,
-        "url": secret.url,
+        "url": secret.url.as_deref().map(without_secrets),
         "env": secret.env,
         "expires": secret.expires,
         "has_password": !secret.password.is_empty(),
@@ -385,8 +425,8 @@ fn create_entry(ctx: &Ctx, args: &Value) -> Answer {
     let generated = generate(&recipe(args));
     let secret = Secret {
         password: generated.password.clone(),
-        username: nonempty(text(args, "username")),
-        url: nonempty(text(args, "url")),
+        username: one_line(args, "username")?.flatten(),
+        url: one_line(args, "url")?.flatten(),
         otp_uri: None,
         env: env.flatten(),
         expires: expires.flatten(),
@@ -401,6 +441,7 @@ fn create_entry(ctx: &Ctx, args: &Value) -> Answer {
         "created": true,
         "password_length": generated.password.chars().count(),
         "password_strength_bits": generated.entropy_bits.round(),
+        "shared_with": readers::others(&store, &KnownKeys::of_gnupg(), &path),
         "sent": sent,
     }))
 }
@@ -410,12 +451,16 @@ fn update_entry(ctx: &Ctx, args: &Value) -> Answer {
     let (env, expires) = dev_fields(args)?;
     let store = ctx.store()?;
     let old = store.read(&path)?;
-    let mut new = old.clone();
-    if let Some(username) = text(args, "username") {
-        new.username = nonempty(Some(username));
+    // A line written in a key file would break it.
+    if is_key_file(&old) {
+        return Err(Problem::Said(ctx.m.edit_key_file(&path)));
     }
-    if let Some(url) = text(args, "url") {
-        new.url = nonempty(Some(url));
+    let mut new = old.clone();
+    if let Some(username) = one_line(args, "username")? {
+        new.username = username;
+    }
+    if let Some(url) = one_line(args, "url")? {
+        new.url = url;
     }
     if let Some(env) = env {
         new.env = env;
@@ -446,10 +491,22 @@ fn move_entry(ctx: &Ctx, args: &Value) -> Answer {
     let from = required(args, "from")?;
     let to = required(args, "to")?;
     let store = ctx.store()?;
+    let effect = Effect::of(&store, None, &[(from.clone(), to.clone())]);
+    let (added, removed) = (effect.gained_names(), effect.lost_names());
+    let is_agreed = args.get("share").and_then(Value::as_bool) == Some(true);
+    if store.contains(&from) && !added.is_empty() && !is_agreed {
+        return Err(Problem::Said(format!(
+            "Nothing moved: {} could read this entry there, and cannot today. \
+             Ask the person first, then call again with share: true.",
+            added.join(", ")
+        )));
+    }
     store.rename(&from, &to)?;
     change_usage(|usage| usage.rename(&from, &to));
     let sent = send_after_change(ctx, &store).sent;
-    Ok(json!({ "from": from, "to": to, "sent": sent }))
+    Ok(json!({
+        "from": from, "to": to, "readers_added": added, "readers_removed": removed, "sent": sent,
+    }))
 }
 
 fn delete_entry(ctx: &Ctx, args: &Value) -> Answer {
@@ -565,6 +622,53 @@ fn text(args: &Value, key: &str) -> Option<String> {
     args.get(key).and_then(Value::as_str).map(str::to_string)
 }
 
+/// The argument of the wrong type, if there is one. Taken for absent, `"40"`
+/// for a length would silently give a password of the default one.
+fn wrong_type(tool: &str, args: &Value) -> Option<String> {
+    let tools = tools();
+    let known = tools
+        .as_array()?
+        .iter()
+        .find(|known| known["name"] == tool)?;
+    args.as_object()?.iter().find_map(|(key, value)| {
+        let wanted = known["inputSchema"]["properties"][key]["type"].as_str()?;
+        let is_right = match wanted {
+            "string" => value.is_string(),
+            "integer" => value.is_u64(),
+            "boolean" => value.is_boolean(),
+            _ => true,
+        };
+        (!is_right && !value.is_null()).then(|| format!("{key} must be of type {wanted}."))
+    })
+}
+
+/// A field that holds on one line: None when absent, Some(None) to remove.
+/// With a new line in it, what follows would be read back as another field.
+fn one_line(args: &Value, key: &str) -> Result<Option<Option<String>>, Problem> {
+    let Some(value) = text(args, key).map(|value| nonempty(Some(value))) else {
+        return Ok(None);
+    };
+    match &value {
+        Some(value) if value.contains(char::is_control) => {
+            Err(Problem::Said(format!("{key} must be on one line.")))
+        }
+        _ => Ok(Some(value)),
+    }
+}
+
+/// An address without what may be a secret in it: `https://user:key@host`,
+/// `?token=…`, `#…`.
+fn without_secrets(url: &str) -> String {
+    let url = url.split(['?', '#']).next().unwrap_or(url);
+    let (scheme, rest) = match url.split_once("://") {
+        Some((scheme, rest)) => (format!("{scheme}://"), rest),
+        None => (String::new(), url),
+    };
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let host = rest[..host_end].rfind('@').map_or(0, |at| at + 1);
+    format!("{scheme}{}", &rest[host..])
+}
+
 fn required(args: &Value, key: &str) -> Result<String, Problem> {
     text(args, key)
         .map(|value| value.trim().to_string())
@@ -641,6 +745,30 @@ mod tests {
             );
             assert!(!tool["description"].as_str().unwrap().is_empty());
         }
+    }
+
+    #[test]
+    fn an_address_loses_what_may_be_a_secret() {
+        for (url, shown) in [
+            (
+                "https://ada:key@acme.com:8443/a/b?token=x#y",
+                "https://acme.com:8443/a/b",
+            ),
+            ("ada@acme.com", "acme.com"),
+            ("https://acme.com/@ada", "https://acme.com/@ada"),
+            ("acme.com", "acme.com"),
+        ] {
+            assert_eq!(without_secrets(url), shown);
+        }
+    }
+
+    #[test]
+    fn an_argument_of_the_wrong_type_is_said() {
+        let wrong = |args| wrong_type("create_entry", &args);
+        assert!(wrong(json!({ "path": "a", "password_length": "40" })).is_some());
+        assert!(wrong(json!({ "path": 3 })).is_some());
+        assert!(wrong(json!({ "path": "a", "password_length": 40, "url": null })).is_none());
+        assert!(one_line(&json!({ "username": "a\nurl: b" }), "username").is_err());
     }
 
     #[test]

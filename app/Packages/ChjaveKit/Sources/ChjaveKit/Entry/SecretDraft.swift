@@ -14,6 +14,10 @@ public struct SecretDraft: Equatable, Sendable {
     /// The day it stops working, "2027-03-01". Empty: none.
     public var expires = ""
     public var notes = ""
+    /// The two-factor setup the entry came with. Chjave may not read it, as a
+    /// code that counts instead of following the clock: left alone in the
+    /// form, it is written back as it was.
+    private var keptOtp: String?
 
     public init() {}
 
@@ -22,6 +26,7 @@ public struct SecretDraft: Equatable, Sendable {
         username = secret.username ?? ""
         url = secret.url ?? ""
         otp = secret.otpUri ?? ""
+        keptOtp = secret.otpUri
         env = secret.env ?? ""
         expires = secret.expires ?? ""
         notes = secret.notes
@@ -37,14 +42,17 @@ public struct SecretDraft: Equatable, Sendable {
         text.nonBlank.flatMap { try? ChjaveCore.otpAddress(text: $0, issuer: FolderTree.name(of: path)) }
     }
 
-    public func otpIsInvalid(for path: String) -> Bool { otp.nonBlank != nil && otpAddress(for: path) == nil }
+    public func otpIsInvalid(for path: String) -> Bool {
+        otp.nonBlank != nil && otp != keptOtp && otpAddress(for: path) == nil
+    }
     public var envIsInvalid: Bool { env.nonBlank.map { !isVariableName(name: $0) } ?? false }
     public var expiresIsInvalid: Bool { expires.nonBlank.map { !isDay(text: $0) } ?? false }
 
     /// What is written for the entry at `path`.
     public func secret(for path: String) -> SecretData {
         SecretData(
-            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpAddress(for: path),
+            password: password, username: username.nonBlank, url: url.nonBlank,
+            otpUri: otp == keptOtp ? keptOtp : otpAddress(for: path),
             env: env.nonBlank, expires: expires.nonBlank, notes: notes)
     }
 }

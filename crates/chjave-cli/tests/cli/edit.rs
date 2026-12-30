@@ -206,3 +206,22 @@ fn edit_sends_the_change_to_the_remote() {
     let log = sandbox.git(&remote, &["log", "--format=%s", "-1"]);
     assert_eq!(log.trim(), "Edit mindlet/github: username, otp");
 }
+
+#[test]
+fn edit_refuses_notes_that_are_not_text() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_github();
+    let edited = super::common::finish(
+        sandbox
+            .chjave()
+            .args(["edit", "mindlet/github", "--notes-stdin"]),
+        Some(b"first\n\xff\xfe\nlast\n"),
+    );
+    assert_eq!(edited.status.code(), Some(1));
+    let notes = sandbox.run(&["show", "mindlet/github", "--field", "notes"]);
+    assert!(!notes.out.contains("first"), "{}", notes.out);
+    let two_lines = sandbox.run(&["edit", "mindlet/github", "--user", "ada\nurl: evil.example"]);
+    assert_eq!(two_lines.code, 2, "{}", two_lines.err);
+}

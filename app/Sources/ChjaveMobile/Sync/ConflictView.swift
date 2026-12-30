@@ -9,7 +9,7 @@ struct ConflictView: View {
     @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     @State private var model: ConflictModel?
-    @State private var isRevealed = false
+    @State private var reveal = Reveal()
 
     var body: some View {
         NavigationStack {
@@ -29,8 +29,8 @@ struct ConflictView: View {
                     Button("Later", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the passwords" : "Reveal the passwords") {
-                        isRevealed.toggle()
+                    IconButton(icon: reveal.isOn ? .Icons.eyeoff : .Icons.eye, label: reveal.isOn ? "Hide the passwords" : "Reveal the passwords") {
+                        reveal.toggle(for: Preferences.revealLifetime)
                     }
                 }
             }
@@ -40,6 +40,7 @@ struct ConflictView: View {
             self.model = model
             await model.load()
         }
+        .whenLeft(reveal.hide)
     }
 
     private func content(_ model: ConflictModel) -> some View {
@@ -122,11 +123,10 @@ struct ConflictView: View {
                             SystemLabel(verbatim: Date(unixSeconds: version.commit.date).formatted(date: .abbreviated, time: .shortened))
                         }
                     }
-                    Text(verbatim: value(line, item.secret(side)))
+                    value(line, item.secret(side))
                         .font(line.field == .password ? .mono(15, weight: .regular, relativeTo: .body) : .inter(15))
                         .foregroundStyle(.secondaryInk)
                         .lineLimit(3)
-                        .privacySensitive(line.field == .password)
                 }
             }
             .foregroundStyle(.ink)
@@ -150,9 +150,12 @@ struct ConflictView: View {
         return author
     }
 
-    private func value(_ line: ConflictDraft.Line, _ secret: SecretData?) -> String {
-        guard let secret else { return String(localized: "Deleted") }
-        guard let field = line.field else { return String(localized: "Kept") }
-        return field.display(in: secret, revealed: isRevealed)
+    @ViewBuilder
+    private func value(_ line: ConflictDraft.Line, _ secret: SecretData?) -> some View {
+        if let secret, let field = line.field {
+            FieldText(field: field, secret: secret, isRevealed: reveal.isOn)
+        } else {
+            Text(secret == nil ? "Deleted" : "Kept")
+        }
     }
 }

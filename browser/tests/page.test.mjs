@@ -47,6 +47,8 @@ test("otherwise the names of the field tell", () => {
     [{ type: "text", words: "Identifiant" }, "username"],
     [{ type: "email", words: "" }, "username"],
     [{ type: "text", words: "Adresse e-mail" }, "username"],
+    [{ type: "text", words: "Phone, email, or username" }, "username"],
+    [{ type: "tel", words: "Phone number" }, "text"],
     [{ type: "password", words: "passwd" }, "password"],
     [{ type: "password", words: "newPassword" }, "new-password"],
     [{ type: "password", words: "Répéter le mot de passe" }, "new-password"],

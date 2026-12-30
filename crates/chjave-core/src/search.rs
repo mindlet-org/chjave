@@ -57,31 +57,85 @@ impl Hit {
 ///
 /// An empty query keeps everything, in the order given.
 pub fn search(entries: &[Entry], query: &str) -> Vec<Hit> {
-    let mut words: Vec<Vec<char>> = query
-        .split_whitespace()
-        .map(|word| word.chars().map(plain).collect())
-        .collect();
-    // The longest first: it says the most, so it picks its letters first.
-    words.sort_by_key(|word| std::cmp::Reverse(word.len()));
+    Index::of(entries).hits(entries, query)
+}
 
-    // Only the best kind is kept: the next one, longer to look for, is worth
-    // it when nothing was found the better way.
-    let paths: Vec<Path> = entries.iter().map(|entry| Path::new(&entry.path)).collect();
-    let mut hits = Vec::new();
-    for least in [Kind::AsTyped, Kind::Glued, Kind::Roughly] {
-        hits = entries
-            .iter()
-            .zip(&paths)
-            .filter_map(|(entry, path)| match_entry(entry, path, &words, least))
-            .collect();
-        if !hits.is_empty() {
-            break;
+/// The paths of a store, read once and ready to be searched at each key
+/// typed.
+#[derive(Debug, Clone)]
+pub struct Index {
+    paths: Vec<Path>,
+}
+
+/// A path of an [`Index`] that matches a query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Match {
+    /// Its place among the paths the index was made of.
+    pub index: usize,
+    /// Higher is better. Only compare the scores of one search.
+    pub score: i32,
+    /// Which characters of the path were found, in ascending order.
+    pub positions: Vec<usize>,
+}
+
+impl Index {
+    /// `paths` in the order that settles between entries as good: the most
+    /// used first.
+    pub fn new<'a>(paths: impl IntoIterator<Item = &'a str>) -> Self {
+        Self {
+            paths: paths.into_iter().map(Path::new).collect(),
         }
     }
-    // Best score first. The sort is stable: entries with the same score keep
-    // the order they came in, so a caller can pass the most used ones first.
-    hits.sort_by_key(|hit| std::cmp::Reverse(hit.score));
-    hits
+
+    pub fn of(entries: &[Entry]) -> Self {
+        Self::new(entries.iter().map(|entry| entry.path.as_str()))
+    }
+
+    /// What [`search`] gives for `entries`, the ones this index was made of.
+    pub fn hits(&self, entries: &[Entry], query: &str) -> Vec<Hit> {
+        self.search(query)
+            .into_iter()
+            .map(|found| Hit {
+                entry: entries[found.index].clone(),
+                score: found.score,
+                positions: found.positions,
+            })
+            .collect()
+    }
+
+    /// The paths that match `query`, best first. An empty query keeps them
+    /// all, in their order.
+    pub fn search(&self, query: &str) -> Vec<Match> {
+        let mut words: Vec<Word> = query.split_whitespace().map(Word::new).collect();
+        // The longest first: it says the most, so it picks its letters first.
+        words.sort_by_key(|word| std::cmp::Reverse(word.text.len()));
+
+        // Only the best kind is kept: the next one, longer to look for, is
+        // worth it when nothing was found the better way.
+        let mut found = Vec::new();
+        for least in [Kind::AsTyped, Kind::Glued, Kind::Roughly] {
+            found = self
+                .paths
+                .iter()
+                .enumerate()
+                .filter_map(|(index, path)| {
+                    let (score, positions) = match_path(path, &words, least)?;
+                    Some(Match {
+                        index,
+                        score,
+                        positions,
+                    })
+                })
+                .collect();
+            if !found.is_empty() {
+                break;
+            }
+        }
+        // Best score first. The sort is stable: paths with the same score
+        // keep the order they came in.
+        found.sort_by_key(|found| std::cmp::Reverse(found.score));
+        found
+    }
 }
 
 /// How a word can be found, the best first.
@@ -134,45 +188,117 @@ const ALREADY_TAKEN: i32 = 50;
 const SHORTEST_PIECE: usize = 2;
 const MOST_PIECES: usize = 4;
 
+/// A word of the query, in lower case, without accents.
+struct Word {
+    text: Vec<char>,
+    /// Without its separators: "indigo-legit" is also found in
+    /// "indigo/legit".
+    letters: Letters,
+}
+
+impl Word {
+    fn new(word: &str) -> Self {
+        let text: Vec<char> = word
+            .chars()
+            .filter(|c| !is_accent_alone(*c))
+            .map(plain)
+            .collect();
+        let letters: Vec<char> = text
+            .iter()
+            .copied()
+            .filter(|character| !is_separator(*character))
+            .collect();
+        Self {
+            letters: Letters::of(&letters),
+            text,
+        }
+    }
+}
+
+/// Which characters a text holds, one bit each: most paths are left out by
+/// a look at it, without being read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Letters(u64);
+
+impl Letters {
+    fn of(text: &[char]) -> Self {
+        // Two characters may share a bit: a path is then read for nothing,
+        // never left out by mistake.
+        Self(text.iter().fold(0, |all, &c| all | 1 << (c as u32 % 64)))
+    }
+
+    fn holds(self, other: Self) -> bool {
+        self.lacks(other) == 0
+    }
+
+    /// How many characters of `other` are not here, at least. A slip of the
+    /// finger explains one of them, no more.
+    fn lacks(self, other: Self) -> usize {
+        (other.0 & !self.0).count_ones() as usize
+    }
+}
+
+/// An accent written after its letter, as some systems do: "é" in two
+/// characters. It is not looked for.
+fn is_accent_alone(character: char) -> bool {
+    ('\u{300}'..='\u{36f}').contains(&character)
+}
+
 /// A word of a path: "legit" and "conseil" in "clients/legit-conseil".
 #[derive(Debug, Clone, Copy)]
-struct Word {
+struct Part {
     start: usize,
     end: usize,
+    letters: Letters,
 }
 
 /// The path of an entry, ready to be searched.
+#[derive(Debug, Clone)]
 struct Path {
-    /// In lower case, without accents. Same positions as in the path.
+    /// In lower case, without accents.
     text: Vec<char>,
-    words: Vec<Word>,
+    letters: Letters,
+    /// Where each character of `text` is in the path, when accents written
+    /// alone were left out: else, at the same place.
+    origins: Option<Vec<usize>>,
+    words: Vec<Part>,
     /// For each character, how many folders down the name is: 0 in the name.
     depths: Vec<i32>,
 }
 
 impl Path {
     fn new(path: &str) -> Self {
-        let text: Vec<char> = path.chars().map(plain).collect();
+        let origins: Option<Vec<usize>> = path.chars().any(is_accent_alone).then(|| {
+            let characters = path.chars().enumerate();
+            characters
+                .filter(|(_, character)| !is_accent_alone(*character))
+                .map(|(index, _)| index)
+                .collect()
+        });
+        let text: Vec<char> = path
+            .chars()
+            .filter(|character| !is_accent_alone(*character))
+            .map(plain)
+            .collect();
+        let part = |start, end| Part {
+            start,
+            end,
+            letters: Letters::of(&text[start..end]),
+        };
         let mut words = Vec::new();
         let mut start = None;
         for (index, &character) in text.iter().enumerate() {
             match (is_separator(character), start) {
                 (false, None) => start = Some(index),
                 (true, Some(first)) => {
-                    words.push(Word {
-                        start: first,
-                        end: index,
-                    });
+                    words.push(part(first, index));
                     start = None;
                 }
                 _ => {}
             }
         }
         if let Some(first) = start {
-            words.push(Word {
-                start: first,
-                end: text.len(),
-            });
+            words.push(part(first, text.len()));
         }
         let mut depth = 0;
         let mut depths = vec![0; text.len()];
@@ -183,7 +309,9 @@ impl Path {
             depths[index] = depth;
         }
         Self {
+            letters: Letters::of(&text),
             text,
+            origins,
             words,
             depths,
         }
@@ -206,24 +334,38 @@ impl Path {
     }
 }
 
-/// The entry with every word of the query found in it, each in a way at
-/// least as good as `least`.
-fn match_entry(entry: &Entry, path: &Path, words: &[Vec<char>], least: Kind) -> Option<Hit> {
+/// The score of `path`, and where every word of the query was found in it,
+/// each in a way at least as good as `least`.
+fn match_path(path: &Path, words: &[Word], least: Kind) -> Option<(i32, Vec<usize>)> {
+    // A letter that is nowhere in the path: only a slip explains it.
+    let may_match = |word: &Word| match least {
+        Kind::Roughly => path.letters.lacks(word.letters) <= most_slips(&word.text),
+        _ => path.letters.holds(word.letters),
+    };
+    if !words.iter().all(may_match) {
+        return None;
+    }
+    if words.is_empty() {
+        return Some((0, Vec::new()));
+    }
     let mut score = 0;
     let mut taken = vec![false; path.text.len()];
     for word in words {
-        let found = find_word(path, word, &taken, least)?;
+        let found = find_word(path, &word.text, &taken, least)?;
         score += found.score;
         for position in found.positions {
             taken[position] = true;
         }
     }
-    let positions = (0..taken.len()).filter(|&index| taken[index]).collect();
-    Some(Hit {
-        entry: entry.clone(),
-        score,
-        positions,
-    })
+    let positions = (0..taken.len())
+        .filter(|&index| taken[index])
+        .map(|index| {
+            path.origins
+                .as_ref()
+                .map_or(index, |origins| origins[index])
+        })
+        .collect();
+    Some((score, positions))
 }
 
 /// The best way to find `word` in `path`, if it is as good as `least`.
@@ -239,11 +381,14 @@ fn find_word(path: &Path, word: &[char], taken: &[bool], least: Kind) -> Option<
     if least == Kind::AsTyped {
         return None;
     }
-    let found = glued(path, word, taken);
+    let letters = Letters::of(word);
+    let has_every_letter = path.letters.holds(letters);
+    let found = has_every_letter.then(|| glued(path, word, taken)).flatten();
     if found.is_some() || least == Kind::Glued {
         return found;
     }
-    [with_slips(path, word), with_gaps(path, word)]
+    let with_gaps = has_every_letter.then(|| with_gaps(path, word)).flatten();
+    [with_slips(path, word, letters), with_gaps]
         .into_iter()
         .flatten()
         .max_by_key(|found| found.score)
@@ -362,14 +507,16 @@ fn glued(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
 
 /// "lettremint" for "lettermint": a word of the path starts almost like
 /// `word`. One slip from four letters on, two from eight.
-fn with_slips(path: &Path, word: &[char]) -> Option<Found> {
-    let allowed = match word.len() {
-        0..=3 => return None,
-        4..=7 => 1,
-        _ => 2,
-    };
+fn with_slips(path: &Path, word: &[char], letters: Letters) -> Option<Found> {
+    let allowed = slips_in(word);
+    if allowed == 0 {
+        return None;
+    }
     let mut best: Option<Found> = None;
     for target in &path.words {
+        if target.letters.lacks(letters) > allowed {
+            continue;
+        }
         let text = &path.text[target.start..target.end];
         let Some((length, slips)) = closest_start(text, word) else {
             continue;
@@ -386,6 +533,22 @@ fn with_slips(path: &Path, word: &[char]) -> Option<Found> {
         }
     }
     best
+}
+
+/// How many slips a word of the query may hold.
+fn slips_in(word: &[char]) -> usize {
+    match word.len() {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// The same for what was typed without a space: "indigo/letter" is two words.
+fn most_slips(word: &[char]) -> usize {
+    word.split(|&character| is_separator(character))
+        .map(slips_in)
+        .sum()
 }
 
 /// The start of `text` closest to `word`: its length, and how many slips
@@ -575,6 +738,14 @@ mod tests {
     }
 
     #[test]
+    fn a_separator_stands_for_any_other() {
+        let entries = entries(&["indigo/legit", "indigo-legit", "indigo/other"]);
+        for query in ["indigo-legit", "indigo/legit", "indigo-legti"] {
+            assert_eq!(search(&entries, query).len(), 2, "{query}");
+        }
+    }
+
+    #[test]
     fn words_can_be_glued() {
         for query in ["letterindigo", "indigoletter", "letindi", "letter/indi"] {
             assert_eq!(found(CLIENTS, query), [CLIENTS[0]], "{query}");
@@ -618,6 +789,33 @@ mod tests {
     fn accents_need_not_be_typed() {
         assert_eq!(found(&["santé/sécu"], "secu sante"), ["santé/sécu"]);
         assert_eq!(found(&["perso/cafe"], "café"), ["perso/cafe"]);
+    }
+
+    #[test]
+    fn an_accent_may_be_written_after_its_letter() {
+        // "é" in two characters, as some systems name files.
+        let path = "mindlet/e\u{301}quipe";
+        for query in ["équipe", "equipe", "e\u{301}quipe"] {
+            let hits = search(&entries(&[path, "mindlet/github"]), query);
+            assert_eq!(hits.len(), 1, "{query}");
+            // The accent itself is not one of the letters found.
+            assert_eq!(hits[0].positions, [8, 10, 11, 12, 13, 14], "{query}");
+        }
+    }
+
+    #[test]
+    fn an_index_is_searched_again_and_again() {
+        let index = Index::new(STORE.iter().copied());
+        for query in ["git", "", "gthb", "zzz"] {
+            let found: Vec<String> = index
+                .search(query)
+                .iter()
+                .map(|found| STORE[found.index].to_string())
+                .collect();
+            let hits = search(&entries(STORE), query);
+            let expected: Vec<String> = hits.into_iter().map(|hit| hit.entry.path).collect();
+            assert_eq!(found, expected, "{query}");
+        }
     }
 
     #[test]
