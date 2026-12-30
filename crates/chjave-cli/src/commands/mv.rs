@@ -108,7 +108,11 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
         }
         .into());
     };
-    if let Some((_, taken)) = moves.iter().find(|(_, to)| store.contains(to)) {
+    // Another capital is the same file on most Macs: the core tells.
+    let is_another_case = from.to_lowercase() == to.to_lowercase();
+    if let Some((_, taken)) = moves.iter().find(|(_, to)| store.contains(to))
+        && !is_another_case
+    {
         return Err(chjave_core::Error::EntryExists {
             path: taken.clone(),
         }
@@ -143,8 +147,8 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
             from,
             to: &to,
             entries: moves.iter().map(|(from, to)| Moved { from, to }).collect(),
-            readers_added: names(&effect.gained),
-            readers_removed: names(&effect.lost),
+            readers_added: effect.gained_names(),
+            readers_removed: effect.lost_names(),
             from_space: places::word(&crossing.from),
             to_space: places::word(&crossing.to),
             sent: sending.sent,
@@ -182,7 +186,9 @@ fn destination(store: &Store, from: &str, to: &str) -> String {
     if folder.is_empty() {
         // `chjave mv perso/notion /`: out of every folder.
         name.to_string()
-    } else if to.ends_with('/') || (places::is_folder(store, folder) && folder != from) {
+    } else if to.ends_with('/')
+        || (places::is_folder(store, folder) && folder.to_lowercase() != from.to_lowercase())
+    {
         format!("{folder}/{name}")
     } else {
         folder.to_string()
@@ -221,7 +227,7 @@ impl Crossing {
 
 /// What a move does to who can read.
 #[derive(Default)]
-struct Effect {
+pub(super) struct Effect {
     /// Who reads the entries that change hands, before and after.
     before: Vec<Person>,
     after: Vec<Person>,
@@ -237,7 +243,7 @@ struct Effect {
 impl Effect {
     /// `folder` is the folder that moves, if one does: a list of readers
     /// inside it moves with it, and changes nothing for its entries.
-    fn of(store: &Store, folder: Option<&str>, moves: &[(String, String)]) -> Self {
+    pub(super) fn of(store: &Store, folder: Option<&str>, moves: &[(String, String)]) -> Self {
         let known = KnownKeys::of_gnupg();
         let readers = |path| share::readers(store, &known, path).unwrap_or_default();
         let mut effect = Self {
@@ -283,8 +289,12 @@ impl Effect {
         !self.gained.is_empty() || !self.lost.is_empty()
     }
 
-    fn gained_names(&self) -> Vec<String> {
+    pub(super) fn gained_names(&self) -> Vec<String> {
         names(&self.gained)
+    }
+
+    pub(super) fn lost_names(&self) -> Vec<String> {
+        names(&self.lost)
     }
 
     /// True when we would lose the entries ourselves.
@@ -319,7 +329,7 @@ fn announce(
     if effect.locks_us_out() {
         lines.push(m.mv_locked_out(again));
     } else if !effect.lost.is_empty() {
-        lines.push(m.mv_lost(&names(&effect.lost), again));
+        lines.push(m.mv_lost(&effect.lost_names(), again));
     }
     if crossing.is_real() {
         lines.push(m.mv_changes_repository(&crossing.from, &crossing.to, entries));

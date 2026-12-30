@@ -140,6 +140,7 @@ fn family(error: &Error) -> Exit {
         | Error::Git { .. }
         | Error::SpaceOverlap { .. }
         | Error::NotAStore
+        | Error::NotText { .. }
         | Error::Io(_) => Exit::Error,
     }
 }

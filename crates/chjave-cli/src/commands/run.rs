@@ -17,8 +17,8 @@ use std::process;
 
 use chjave_core::clock;
 use chjave_core::dev::{
-    self, Binding, ENV_FILE, EnvFileError, EnvFileProblem, Reference, ReferenceProblem, SCHEME,
-    Value,
+    self, Binding, ENV_FILE, EnvFileError, EnvFileProblem, Part, Reference, ReferenceProblem,
+    SCHEME, Value,
 };
 use chjave_core::expand::{ExpandError, Known, Origin, Scope, Template};
 use chjave_core::secret::Secret;
@@ -27,7 +27,7 @@ use zeroize::Zeroizing;
 
 use super::DOT;
 use crate::cli::{RunArgs, SourceArgs};
-use crate::context::Ctx;
+use crate::context::{Ctx, change_usage};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::messages::Messages;
 use crate::style::Line;
@@ -36,6 +36,8 @@ use crate::style::Line;
 pub struct Variable {
     pub name: String,
     pub value: Zeroizing<String>,
+    /// What a key file holds, byte for byte: it may not be text.
+    pub content: Option<Zeroizing<Vec<u8>>>,
     /// The entry it comes from. `None` for a value written in the file.
     pub source: Option<Reference>,
     /// `postgres://app:${DB_PASSWORD}@localhost`: how the file writes a
@@ -60,8 +62,12 @@ pub fn run(ctx: &Ctx, args: &RunArgs) -> Outcome {
         .ok_or_else(|| Failure::Usage(m.run_no_command()))?;
 
     let mut command = process::Command::new(program);
+    let program = &program.to_string_lossy();
     command.args(arguments);
     let folder = if variables.iter().any(|variable| variable.file().is_some()) {
+        // Before the first file: from here on, nothing ends Chjave without
+        // its files being removed.
+        signals::listen();
         Some(
             PrivateFolder::create()
                 .map_err(|error| Failure::with_detail(m.run_files_failed(), error.to_string()))?,
@@ -81,7 +87,10 @@ pub fn run(ctx: &Ctx, args: &RunArgs) -> Outcome {
                     .write(
                         &variable.name,
                         name.as_deref().unwrap_or(fallback),
-                        &variable.value,
+                        variable
+                            .content
+                            .as_ref()
+                            .map_or(variable.value.as_bytes(), |content| content),
                     )
                     .map_err(|error| {
                         Failure::with_detail(m.run_files_failed(), error.to_string())
@@ -134,12 +143,16 @@ fn start_and_wait(
     mut command: process::Command,
     folder: PrivateFolder,
 ) -> Outcome {
+    // Asked to stop while the files were written: the program never starts.
+    if let Some(signal) = signals::asked() {
+        drop(folder);
+        process::exit(128 + signal);
+    }
     let mut child = command
         .spawn()
         .map_err(|error| not_started(&ctx.m, program, &error))?;
     signals::forward_to(child.id());
     let status = child.wait();
-    signals::restore();
     // Removed before anything else, whatever happened to the program.
     drop(folder);
     let status =
@@ -190,6 +203,10 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
     };
     if let Some(file) = file {
         let bindings = read_env_file(ctx, &file, source.env_file.is_some())?;
+        decrypted.prepare(bindings.iter().filter_map(|binding| match &binding.value {
+            Value::Secret(reference) => Some(reference.path.clone()),
+            _ => None,
+        }))?;
         // A variable that is not text counts as not set.
         let mut scope = Scope::new(|name: &str| std::env::var(name).ok());
         for binding in &bindings {
@@ -221,13 +238,16 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
     for path in &source.with {
         let store = decrypted.store()?;
         let single = store.contains(path);
-        for entry in entries_at(store, path)? {
+        let entries = entries_at(store, path)?;
+        decrypted.prepare(entries.iter().cloned())?;
+        for entry in entries {
             let text = decrypted.text(&entry)?;
             let secret = Secret::parse(&text);
             match secret.env() {
                 Some(name) if dev::is_variable_name(name) => variables.push(Variable {
                     name: name.to_string(),
                     value: Zeroizing::new(secret.password.clone()),
+                    content: None,
                     source: Some(Reference::password_of(&entry)),
                     template: None,
                 }),
@@ -374,6 +394,7 @@ fn variable<E: Fn(&str) -> Option<String>>(
             return Ok(Variable {
                 name,
                 value: known.value,
+                content: None,
                 source: None,
                 template: template
                     .filter(|_| known.origin > Origin::File)
@@ -397,6 +418,12 @@ fn variable<E: Fn(&str) -> Option<String>>(
             at,
         )
     })?;
+    let is_whole_file = reference.file.is_some() && reference.part == Part::All;
+    let content = if is_whole_file {
+        Some(decrypted.bytes(&reference.path)?)
+    } else {
+        None
+    };
     if reference.file.is_some() {
         scope.set_key_file(&name);
     } else {
@@ -411,6 +438,7 @@ fn variable<E: Fn(&str) -> Option<String>>(
     Ok(Variable {
         name,
         value,
+        content,
         source: Some(reference),
         template: None,
     })
@@ -446,7 +474,7 @@ fn last_part(path: &str) -> &str {
 struct Decrypted<'a> {
     ctx: &'a Ctx,
     store: Option<Store>,
-    texts: HashMap<String, Zeroizing<String>>,
+    contents: HashMap<String, Zeroizing<Vec<u8>>>,
 }
 
 impl<'a> Decrypted<'a> {
@@ -454,7 +482,7 @@ impl<'a> Decrypted<'a> {
         Self {
             ctx,
             store: None,
-            texts: HashMap::new(),
+            contents: HashMap::new(),
         }
     }
 
@@ -465,15 +493,51 @@ impl<'a> Decrypted<'a> {
         Ok(self.store.as_ref().expect("opened above"))
     }
 
-    fn text(&mut self, path: &str) -> Result<Zeroizing<String>, Failure> {
-        if let Some(text) = self.texts.get(path) {
-            return Ok(text.clone());
+    /// Decrypts these entries side by side: twenty secrets then take the time
+    /// of a few. One that cannot be read is left for its own line of the file
+    /// to say so.
+    fn prepare(&mut self, paths: impl Iterator<Item = String>) -> Result<(), Failure> {
+        let mut paths: Vec<String> = paths
+            .filter(|path| !self.contents.contains_key(path))
+            .collect();
+        paths.sort();
+        paths.dedup();
+        if paths.len() < 2 {
+            return Ok(());
         }
-        let text = self.store()?.read_text(path)?;
+        let names: Vec<&str> = paths.iter().map(String::as_str).collect();
+        let read = self.store()?.read_all(&names)?;
+        let read = names
+            .iter()
+            .zip(read)
+            .filter_map(|(path, content)| Some((path.to_string(), content.ok()?)));
+        self.keep(read.collect());
+        Ok(())
+    }
+
+    fn bytes(&mut self, path: &str) -> Result<Zeroizing<Vec<u8>>, Failure> {
+        if !self.contents.contains_key(path) {
+            let content = self.store()?.read_bytes(path)?;
+            self.keep(vec![(path.to_string(), content)]);
+        }
+        Ok(self.contents[path].clone())
+    }
+
+    fn text(&mut self, path: &str) -> Result<Zeroizing<String>, Failure> {
+        let content = self.bytes(path)?;
+        Ok(Zeroizing::new(
+            String::from_utf8_lossy(&content).into_owned(),
+        ))
+    }
+
+    fn keep(&mut self, read: Vec<(String, Zeroizing<Vec<u8>>)>) {
         // What the app lists as secrets for developers comes from here.
-        self.ctx.remember(path, &Secret::parse(&text), false);
-        self.texts.insert(path.to_string(), text.clone());
-        Ok(text)
+        change_usage(|usage| {
+            for (path, content) in &read {
+                usage.learn(path, &Secret::parse(&String::from_utf8_lossy(content)));
+            }
+        });
+        self.contents.extend(read);
     }
 }
 
@@ -509,7 +573,7 @@ impl PrivateFolder {
     /// Writes `content` as `<folder>/<variable>/<name>`, readable by its
     /// owner only, and gives its path. One folder per variable: two key
     /// files can have the same name.
-    fn write(&self, variable: &str, name: &str, content: &str) -> io::Result<PathBuf> {
+    fn write(&self, variable: &str, name: &str, content: &[u8]) -> io::Result<PathBuf> {
         let folder = self
             .path
             .as_ref()
@@ -524,7 +588,7 @@ impl PrivateFolder {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        io::Write::write_all(&mut options.open(&file)?, content.as_bytes())?;
+        io::Write::write_all(&mut options.open(&file)?, content)?;
         Ok(file)
     }
 }
@@ -542,54 +606,79 @@ fn getrandom(bytes: &mut [u8]) -> io::Result<()> {
     io::Read::read_exact(&mut fs::File::open("/dev/urandom")?, bytes)
 }
 
-/// While the program runs, Chjave must outlive it to remove the key
-/// files. ctrl-c reaches the program directly (same group of processes):
-/// Chjave lets it decide. A `kill` sent to Chjave alone is passed on.
+/// From the first key file on, Chjave must outlive the program to remove
+/// them. ctrl-c reaches the program directly (same group of processes):
+/// Chjave lets it decide. A `kill` sent to Chjave alone is passed on. What
+/// comes before the program started is kept for it.
 #[cfg(unix)]
 mod signals {
     use std::sync::atomic::{AtomicI32, Ordering};
 
     static CHILD: AtomicI32 = AtomicI32::new(0);
+    static ASKED: AtomicI32 = AtomicI32::new(0);
+
+    /// Sent to every program of the terminal.
+    const SHARED: [libc::c_int; 2] = [libc::SIGINT, libc::SIGQUIT];
+    /// Sent to Chjave alone. Each of them would otherwise end it.
+    const ALONE: [libc::c_int; 5] = [
+        libc::SIGTERM,
+        libc::SIGHUP,
+        libc::SIGUSR1,
+        libc::SIGUSR2,
+        libc::SIGALRM,
+    ];
 
     extern "C" fn pass_on(signal: libc::c_int) {
         let child = CHILD.load(Ordering::SeqCst);
         if child > 0 {
             // `kill` is safe to call from a signal handler.
             unsafe { libc::kill(child, signal) };
+        } else {
+            ASKED.store(signal, Ordering::SeqCst);
         }
     }
 
-    extern "C" fn ignore(_: libc::c_int) {}
+    extern "C" fn leave_to_the_program(signal: libc::c_int) {
+        if CHILD.load(Ordering::SeqCst) == 0 {
+            ASKED.store(signal, Ordering::SeqCst);
+        }
+    }
 
-    fn handler(function: extern "C" fn(libc::c_int)) -> libc::sighandler_t {
-        function as libc::sighandler_t
+    /// Handlers, not SIG_IGN: the program gets the default ones when it
+    /// starts.
+    pub fn listen() {
+        let handle = |signals: &[libc::c_int], function: extern "C" fn(libc::c_int)| {
+            for signal in signals {
+                // SAFETY: both handlers only read and write atomics, and call
+                // `kill`.
+                unsafe { libc::signal(*signal, function as libc::sighandler_t) };
+            }
+        };
+        handle(&SHARED, leave_to_the_program);
+        handle(&ALONE, pass_on);
+    }
+
+    /// The signal that came before the program started.
+    pub fn asked() -> Option<i32> {
+        Some(ASKED.load(Ordering::SeqCst)).filter(|signal| *signal != 0)
     }
 
     pub fn forward_to(child: u32) {
         CHILD.store(child as i32, Ordering::SeqCst);
-        // A handler, not SIG_IGN: the program gets the default ones back
-        // when it starts. Here it already started.
-        unsafe {
-            libc::signal(libc::SIGINT, handler(ignore));
-            libc::signal(libc::SIGQUIT, handler(ignore));
-            libc::signal(libc::SIGTERM, handler(pass_on));
-            libc::signal(libc::SIGHUP, handler(pass_on));
-        }
-    }
-
-    pub fn restore() {
-        unsafe {
-            for signal in [libc::SIGINT, libc::SIGQUIT, libc::SIGTERM, libc::SIGHUP] {
-                libc::signal(signal, libc::SIG_DFL);
-            }
+        // Between the last look and the start of the program.
+        if let Some(signal) = asked() {
+            unsafe { libc::kill(child as i32, signal) };
         }
     }
 }
 
 #[cfg(not(unix))]
 mod signals {
+    pub fn listen() {}
+    pub fn asked() -> Option<i32> {
+        None
+    }
     pub fn forward_to(_: u32) {}
-    pub fn restore() {}
 }
 
 #[cfg(test)]
@@ -601,7 +690,7 @@ mod tests {
         let folder = PrivateFolder::create().unwrap();
         let root = folder.path.clone().unwrap();
         let file = folder
-            .write("APPLE_KEY", "AuthKey.p8", "-----BEGIN")
+            .write("APPLE_KEY", "AuthKey.p8", b"-----BEGIN")
             .unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "-----BEGIN");
         #[cfg(unix)]

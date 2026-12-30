@@ -223,6 +223,12 @@ impl Repository {
         dispatch!(self.sync())
     }
 
+    /// The changes the last exchange brought that are not here yet, newest
+    /// first. Empty once a sync went through.
+    pub fn waiting(&self) -> Result<Vec<Commit>> {
+        dispatch!(self.waiting())
+    }
+
     /// The last `limit` changes, newest first. With `path`, only the changes
     /// that touched this file or folder of the store.
     pub fn log(&self, limit: usize, path: Option<&Path>) -> Result<Vec<Commit>> {
@@ -236,7 +242,8 @@ impl Repository {
     }
 
     /// Every commit, newest first, with the files it touched: what the
-    /// health check reads to date each password. Merges are left out.
+    /// health check reads to date each password. A merge touched the files
+    /// someone settled in it.
     pub fn touched(&self) -> Result<Vec<(Commit, Vec<String>)>> {
         dispatch!(self.touched())
     }
@@ -295,6 +302,11 @@ impl Repository {
 /// write this file on every fetch.
 fn last_exchange(root: &Path) -> Option<u64> {
     clock::written(&root.join(".git/FETCH_HEAD"))
+}
+
+/// What the Finder leaves in the folders it shows: nobody changed the store.
+fn is_noise(file: &str) -> bool {
+    file.rsplit('/').next() == Some(".DS_Store")
 }
 
 /// "https://user:token@host/x" becomes "https://host/x".

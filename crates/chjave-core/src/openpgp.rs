@@ -14,6 +14,8 @@
 //! [`Keyring::lock`] drops that copy, which wipes it. Decrypting never asks
 //! for the passphrase again: an iPhone unlocks once, with Face ID.
 
+mod gnupg;
+
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::RwLock;
@@ -25,8 +27,8 @@ use pgp::composed::{
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{Signature, SignatureType};
 use pgp::types::{
-    EcdhPublicParams, EcdsaPublicParams, ExpirationDuration, KeyDetails, KeyId, Password,
-    PublicParams, SecretParams,
+    EcdhPublicParams, EcdhPublicParamsCurve, EcdsaPublicParams, ExpirationDuration, KeyDetails,
+    KeyId, Password, PublicParams, SecretParams,
 };
 use zeroize::Zeroizing;
 
@@ -262,7 +264,7 @@ impl Crypto for Keyring {
             })?);
         }
 
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let mut builder = MessageBuilder::from_bytes("", plaintext.to_vec())
             .seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
         for target in &targets {
@@ -365,7 +367,18 @@ enum Target {
     Subkey(SignedPublicSubKey),
 }
 
+/// The keys of an export of GnuPG, or of any other program.
 fn parse_secret_keys(data: &[u8]) -> Result<Vec<SignedSecretKey>> {
+    match read_secret_keys(data) {
+        // One key in 130 without a passphrase: see `gnupg::repaired`.
+        Err(error) => gnupg::repaired(data)
+            .and_then(|repaired| read_secret_keys(&repaired).ok())
+            .ok_or(error),
+        keys => keys,
+    }
+}
+
+fn read_secret_keys(data: &[u8]) -> Result<Vec<SignedSecretKey>> {
     let keys: Vec<SignedSecretKey> = if is_armored(data) {
         SignedSecretKey::from_armor_many(Cursor::new(data))
             .map_err(openpgp)?
@@ -604,13 +617,16 @@ fn algorithm(params: &PublicParams) -> String {
         PublicParams::X25519(_) => "cv25519".into(),
         PublicParams::X448(_) => "cv448".into(),
         PublicParams::RSA(rsa) => format!("rsa{}", rsa::traits::PublicKeyParts::size(&rsa.key) * 8),
-        PublicParams::ECDH(EcdhPublicParams::Curve25519Legacy { .. }) => "cv25519".into(),
-        PublicParams::ECDH(EcdhPublicParams::P256 { .. })
-        | PublicParams::ECDSA(EcdsaPublicParams::P256 { .. }) => "nistp256".into(),
-        PublicParams::ECDH(EcdhPublicParams::P384 { .. })
-        | PublicParams::ECDSA(EcdsaPublicParams::P384 { .. }) => "nistp384".into(),
-        PublicParams::ECDH(EcdhPublicParams::P521 { .. })
-        | PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => "nistp521".into(),
+        PublicParams::ECDH(EcdhPublicParams { curve_params, .. }) => match curve_params {
+            EcdhPublicParamsCurve::Curve25519Legacy { .. } => "cv25519".into(),
+            EcdhPublicParamsCurve::P256 { .. } => "nistp256".into(),
+            EcdhPublicParamsCurve::P384 { .. } => "nistp384".into(),
+            EcdhPublicParamsCurve::P521 { .. } => "nistp521".into(),
+            _ => String::new(),
+        },
+        PublicParams::ECDSA(EcdsaPublicParams::P256 { .. }) => "nistp256".into(),
+        PublicParams::ECDSA(EcdsaPublicParams::P384 { .. }) => "nistp384".into(),
+        PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => "nistp521".into(),
         _ => String::new(),
     }
 }

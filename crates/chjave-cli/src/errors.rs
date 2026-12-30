@@ -94,6 +94,9 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
             title(m.invalid_name(path)),
             Line::more().text(m.invalid_name_rule()),
         ],
+        Error::NotText { path } => {
+            vec![title(m.not_text(path)), Line::more().text(m.not_text_why())]
+        }
         Error::StoreMissing { path } => vec![
             title(m.store_missing(&context::tilde(path))),
             to_do(m.to_create_one(), "chjave init"),

@@ -4,7 +4,9 @@
 //! secret and the current time, both sides compute the same short code,
 //! which changes every 30 seconds. Nothing travels over the network.
 
-use data_encoding::BASE32_NOPAD;
+use std::sync::LazyLock;
+
+use data_encoding::{BASE32_NOPAD, Encoding};
 use hmac::{Hmac, KeyInit, Mac};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use sha1::Sha1;
@@ -195,10 +197,22 @@ fn sign<M: Mac + KeyInit>(key: &[u8], message: &[u8]) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
+/// Base 32 as sites write it: some take their letters at random, and the last
+/// one then carries bits that belong to no byte. Every app leaves them out.
+static BASE32: LazyLock<Encoding> = LazyLock::new(|| {
+    let mut specification = BASE32_NOPAD.specification();
+    specification.check_trailing_bits = false;
+    specification.encoding().expect("base 32, less strict")
+});
+
 /// Sites print the secret in base 32, often in lower case, with spaces.
 fn decode_secret(text: &str) -> Result<Vec<u8>> {
-    let cleaned = clean_secret(text);
-    BASE32_NOPAD
+    let mut cleaned = clean_secret(text);
+    // The same letters at random may be one too many to end a byte.
+    if matches!(cleaned.len() % 8, 1 | 3 | 6) {
+        cleaned.pop();
+    }
+    BASE32
         .decode(cleaned.as_bytes())
         .map_err(|_| Error::InvalidOtp {
             reason: "the secret is not valid base 32".to_string(),
@@ -238,6 +252,18 @@ mod tests {
         assert_eq!(code(SHA1, "SHA1", 1111111109), "07081804");
         assert_eq!(code(SHA256, "SHA256", 1234567890), "91819424");
         assert_eq!(code(SHA512, "SHA512", 20000000000), "47863826");
+    }
+
+    #[test]
+    fn reads_a_secret_whose_letters_were_taken_at_random() {
+        // 26 letters: the last carries bits of no byte. 22: one too many.
+        for (loose, strict) in [
+            ("GEZDGNBVGY3TQOJQGEZDGNBVGB", "GEZDGNBVGY3TQOJQGEZDGNBVGA"),
+            ("GEZDGNBVGY3TQOJQGEZDGN", "GEZDGNBVGY3TQOJQGEZDG"),
+        ] {
+            let of = |secret| Totp::from_uri(&address(secret, "x").unwrap()).unwrap();
+            assert_eq!(of(loose).code_at(59), of(strict).code_at(59), "{loose}");
+        }
     }
 
     #[test]

@@ -10,19 +10,23 @@ mod moving;
 mod past;
 mod removal;
 
+use std::collections::HashSet;
 use std::env;
 use std::fs;
 use std::io;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
+use std::thread;
 
-use crate::attachment::quarantine;
+use crate::attachment::{normal, quarantine};
 use crate::backend::Backend;
 use crate::change::Change;
 use crate::error::{Error, Result};
 use crate::files::{Before, put_back, write_atomically};
 use crate::git::{Commit, Repository, Side};
 use crate::secret::Secret;
-use crate::space::{Event, Space, full_name};
+use crate::space::{Event, Space, full_name, side_by_side};
+use crate::turn::Turn;
 use zeroize::Zeroizing;
 
 pub use attachments::Attachment;
@@ -236,16 +240,47 @@ impl Store {
     /// `pass show` prints it: what a key file or a JSON credential needs.
     /// Wiped from memory when dropped.
     pub fn read_text(&self, path: &str) -> Result<Zeroizing<String>> {
+        Ok(Zeroizing::new(
+            String::from_utf8_lossy(&self.read_bytes(path)?).into_owned(),
+        ))
+    }
+
+    /// The same, byte for byte: `pass insert -m` takes a key that is not
+    /// text.
+    pub fn read_bytes(&self, path: &str) -> Result<Zeroizing<Vec<u8>>> {
         let file = self.file(path)?;
         if !file.is_file() {
             return Err(Error::EntryNotFound {
                 path: path.to_string(),
             });
         }
-        let plaintext = self.decrypt_file(&file)?;
-        Ok(Zeroizing::new(
-            String::from_utf8_lossy(&plaintext).into_owned(),
-        ))
+        self.decrypt_file(&file)
+    }
+
+    /// Decrypts several entries, each with its own result, in their order.
+    ///
+    /// One at a time until the key opens, so that a passphrase is asked once
+    /// and not by eight windows, then side by side. Fails when the key stays
+    /// locked: asked again for each entry, a person who said no would have to
+    /// say it a hundred times.
+    pub fn read_all(&self, paths: &[&str]) -> Result<Vec<Result<Zeroizing<Vec<u8>>>>> {
+        let mut read = Vec::with_capacity(paths.len());
+        for path in paths {
+            read.push(match self.read_bytes(path) {
+                Err(error @ Error::KeyLocked { .. }) => return Err(error),
+                result => result,
+            });
+            if read.last().is_some_and(Result::is_ok) {
+                break;
+            }
+        }
+        let at_once = thread::available_parallelism()
+            .map_or(1, NonZero::get)
+            .min(MOST_AT_ONCE);
+        read.extend(side_by_side(&paths[read.len()..], at_once, |path| {
+            self.read_bytes(path)
+        }));
+        Ok(read)
     }
 
     /// Adds a new entry. Fails if the name is taken.
@@ -263,35 +298,39 @@ impl Store {
     /// invalid or taken; if encrypting one fails, the files already
     /// written are removed.
     pub fn import(&self, entries: &[(String, Secret)]) -> Result<()> {
+        let _turn = Turn::take();
         let mut files = Vec::new();
+        // "Amazon" and "amazon" are one file on most Macs: the second would
+        // take the place of the first.
+        let mut names = HashSet::new();
         for (path, _) in entries {
-            if self.contains(path) {
+            if self.contains(path) || !names.insert(normal(path).to_lowercase()) {
                 return Err(Error::EntryExists { path: path.clone() });
             }
-            let file = self.file(path)?;
-            if files.contains(&file) {
-                return Err(Error::EntryExists { path: path.clone() });
-            }
-            files.push(file);
+            files.push(self.file(path)?);
         }
-        for ((path, secret), file) in entries.iter().zip(&files) {
-            let written = (|| {
+        let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+        let written = (|| {
+            for ((path, secret), file) in entries.iter().zip(&files) {
                 let recipients = self.recipients(path)?;
                 if let Some(folder) = file.parent() {
                     fs::create_dir_all(folder)?;
                 }
-                self.encrypt_to(file, secret.to_text().as_bytes(), &recipients)
-            })();
-            if let Err(error) = written {
-                for file in &files {
-                    let _ = fs::remove_file(file);
-                    self.prune(file);
-                }
-                return Err(error);
+                self.encrypt_to(file, secret.to_text().as_bytes(), &recipients)?;
             }
-        }
-        let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
-        self.record(&paths, |space| match entries {
+            self.record(&paths, |space| self.import_message(space, entries))
+        })();
+        written.inspect_err(|_| {
+            for file in &files {
+                let _ = fs::remove_file(file);
+                self.prune(file);
+            }
+        })
+    }
+
+    /// "Add acme/ovh", or "Import 38 entries": only those of `space`.
+    fn import_message(&self, space: &Space, entries: &[(String, Secret)]) -> String {
+        match entries {
             [(path, _)] => format!("Add {}", space.inside(path)),
             _ => {
                 let here = entries.iter().filter(|(path, _)| space.owns(self, path));
@@ -303,7 +342,7 @@ impl Store {
                     count => format!("Import {count} entries"),
                 }
             }
-        })
+        }
     }
 
     /// Adds a new entry whose text is kept exactly as given: a key file, a
@@ -439,6 +478,7 @@ impl Store {
         space: &Space,
         choices: &[&(String, Option<Secret>)],
     ) -> Result<()> {
+        let _turn = Turn::take();
         let repository = &space.repository;
         let files: Vec<_> = repository
             .conflicts()?
@@ -507,6 +547,15 @@ impl Store {
         if from == to {
             return Ok(());
         }
+        let _turn = Turn::take();
+        if is_another_case(&source, &target) {
+            let mut renames = vec![(source, target)];
+            let files = self.files_folder(from);
+            if files.is_dir() {
+                renames.push((files, self.files_folder(to)));
+            }
+            return self.change_case(&renames, |space| self.rename_message(space, from, to));
+        }
         if target.exists() {
             return Err(Error::EntryExists {
                 path: to.to_string(),
@@ -561,6 +610,7 @@ impl Store {
         if target.starts_with(&source) {
             return Err(invalid(to));
         }
+        let _turn = Turn::take();
         let spaces = self.space_folders()?;
         if spaces.iter().any(|space| space == from) {
             // A shared folder moves with its repository. What it holds
@@ -582,6 +632,22 @@ impl Store {
             return Err(Error::SpaceOverlap {
                 path: from.to_string(),
             });
+        }
+
+        if is_another_case(&source, &target) {
+            let inside = format!("{from}/");
+            let renamed = self
+                .entries()?
+                .into_iter()
+                .filter_map(|entry| {
+                    let name = entry.path.strip_prefix(&inside)?;
+                    Some((entry.path.clone(), format!("{to}/{name}")))
+                })
+                .collect();
+            self.change_case(&[(source, target)], |space| {
+                self.rename_message(space, from, to)
+            })?;
+            return Ok(renamed);
         }
 
         // What moves: every file, `.gpg-id` included, and for an entry whose
@@ -609,6 +675,39 @@ impl Store {
         }
         self.carry_out(&moves, |space| self.rename_message(space, from, to))?;
         Ok(renamed)
+    }
+
+    /// "clients" becomes "Clients" on a disk that takes them for one name:
+    /// files and folders are renamed whole, nothing in them moves.
+    fn change_case(
+        &self,
+        renames: &[(PathBuf, PathBuf)],
+        message: impl Fn(&Space) -> String,
+    ) -> Result<()> {
+        let mut paths = Vec::new();
+        for (from, to) in renames {
+            if !from.is_dir() {
+                paths.extend([from.clone(), to.clone()]);
+                continue;
+            }
+            for file in files_in(from)? {
+                if removal::is_part_of_the_store(&file) {
+                    paths.push(to.join(file.strip_prefix(from).unwrap_or(&file)));
+                    paths.push(file);
+                }
+            }
+        }
+        let undo = |done: usize| {
+            for (from, to) in &renames[..done] {
+                let _ = fs::rename(to, from);
+            }
+        };
+        for (index, (from, to)) in renames.iter().enumerate() {
+            fs::rename(from, to).inspect_err(|_| undo(index))?;
+        }
+        let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+        self.record(&paths, message)
+            .inspect_err(|_| undo(renames.len()))
     }
 
     /// Removes the folders a deleted or moved `file` left empty, up to the
@@ -691,6 +790,7 @@ impl Store {
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
         }
+        let _turn = Turn::take();
         let directory = self.folder_path(folder)?;
         if !directory.is_dir() {
             return Err(Error::EntryNotFound {
@@ -825,6 +925,16 @@ impl Store {
     }
 
     fn write_text(&self, path: &str, text: &str, message: impl Fn(&str) -> String) -> Result<()> {
+        // What is not text was read with this in its place: written back, the
+        // original would be lost for good.
+        if text.contains(char::REPLACEMENT_CHARACTER)
+            && self.contains(path)
+            && std::str::from_utf8(&self.read_bytes(path)?).is_err()
+        {
+            return Err(Error::NotText {
+                path: path.to_string(),
+            });
+        }
         self.write_bytes(path, text.as_bytes(), message)
     }
 
@@ -836,11 +946,20 @@ impl Store {
     ) -> Result<()> {
         let file = self.file(path)?;
         let recipients = self.recipients(path)?;
-        if let Some(folder) = file.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        self.encrypt_to(&file, content, &recipients)?;
-        self.record(&[&file], |space| message(space.inside(path)))
+        let _turn = Turn::take();
+        let before = Before::of(&file)?;
+        let written = (|| {
+            if let Some(folder) = file.parent() {
+                fs::create_dir_all(folder)?;
+            }
+            self.encrypt_to(&file, content, &recipients)?;
+            self.record(&[&file], |space| message(space.inside(path)))
+        })();
+        // Said to have failed, it must not be there all the same.
+        written.inspect_err(|_| {
+            let _ = before.put_back();
+            self.prune(&file);
+        })
     }
 
     /// The file that holds `path`, after checking the name cannot escape
@@ -852,6 +971,32 @@ impl Store {
             });
         }
         Ok(self.root.join(format!("{path}.gpg")))
+    }
+}
+
+/// GnuPG has one agent for everybody: more than this only wait in line.
+const MOST_AT_ONCE: usize = 8;
+
+/// Whether `to` is `from` with other capitals, on a disk where both are the
+/// same file.
+fn is_another_case(from: &Path, to: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |path: &Path| fs::metadata(path).map(|it| (it.dev(), it.ino())).ok();
+        let folded = |path: &Path| normal(&path.to_string_lossy()).to_lowercase();
+        // In the same folder: with a folder of another case too, its name
+        // on disk would say one thing and Git another.
+        from != to
+            && from.parent() == to.parent()
+            && folded(from) == folded(to)
+            && id(from).is_some()
+            && id(from) == id(to)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (from, to);
+        false
     }
 }
 

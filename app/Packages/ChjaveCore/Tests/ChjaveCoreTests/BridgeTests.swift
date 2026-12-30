@@ -105,14 +105,13 @@ struct BridgeTests {
     }
 
     @Test func searchesThroughTheBridge() throws {
-        let sandbox = try Sandbox(entries: ["banque/qonto", "mindlet/github"])
-        let entries = try sandbox.open().entries()
+        let index = EntryIndex(paths: ["banque/qonto", "mindlet/github"])
 
-        let hits = searchEntries(entries: entries, query: "git")
+        let found = index.search(query: "git")
 
-        #expect(hits.map(\.entry.path) == ["mindlet/github"])
-        #expect(hits.first?.namePositions == [0, 1, 2])
-        #expect(searchEntries(entries: entries, query: "").count == 2)
+        #expect(found.map(\.index) == [1])
+        #expect(found.first?.positions == [8, 9, 10])
+        #expect(index.search(query: "").count == 2)
     }
 
     @Test func computesATwoFactorCode() throws {

@@ -23,6 +23,9 @@ pub enum Error {
     EntryExists { path: String },
     #[error("{path} is not a valid entry name")]
     InvalidName { path: String },
+    /// The entry holds bytes that are not text: edited, they would be lost.
+    #[error("{path} holds something that is not text")]
+    NotText { path: String },
 
     // --- the files of an entry
     #[error("no file is named {name}")]

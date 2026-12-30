@@ -208,4 +208,18 @@ impl Messages {
     pub fn to_give_it_one(&self) -> &'static str {
         self.pick("To give it one: ", "Pour en ajouter un : ")
     }
+
+    pub fn input_not_text(&self) -> &'static str {
+        self.pick(
+            "What came on the standard input is not text: nothing was changed.",
+            "L'entrée standard ne contient pas du texte : rien n'a été modifié.",
+        )
+    }
+
+    pub fn not_one_line(&self, option: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{option} must be on one line."),
+            Lang::Fr => format!("{option} doit tenir sur une ligne."),
+        }
+    }
 }

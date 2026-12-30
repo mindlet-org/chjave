@@ -1,7 +1,7 @@
 //! What the selector remembers between two keystrokes, and what each key
 //! does to it. Nothing here touches the terminal, so all of it is tested.
 
-use chjave_core::search::{self, Hit};
+use chjave_core::search::{Hit, Index};
 use chjave_core::store::Entry;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -69,6 +69,8 @@ pub enum Choice {
 pub struct State {
     /// Every entry, most used first.
     entries: Vec<Entry>,
+    /// The same, ready to be searched at each letter.
+    index: Index,
     pub query: String,
     /// The entries that match the query, best first.
     pub hits: Vec<Hit>,
@@ -83,6 +85,7 @@ impl State {
     /// the start, so `chjave` then `↵` is enough for the most used account.
     pub fn new(entries: Vec<Entry>, query: &str) -> Self {
         let mut state = Self {
+            index: Index::of(&entries),
             entries,
             query: query.to_string(),
             hits: Vec::new(),
@@ -159,7 +162,7 @@ impl State {
 
     /// Runs the search again. The best match becomes the selected line.
     fn search(&mut self) {
-        self.hits = search::search(&self.entries, &self.query);
+        self.hits = self.index.hits(&self.entries, &self.query);
         self.selected = 0;
         self.top = 0;
     }

@@ -38,6 +38,30 @@ struct EntryTests {
         #expect(draft.secret(for: "vela/site").otpUri == nil)
     }
 
+    @Test func aDraftKeepsASetupItCannotRead() {
+        var secret = SecretData.with(username: "ada")
+        secret.otpUri = "otpauth://hotp/Example:ada?secret=JBSWY3DPEHPK3PXP&counter=3"
+        var draft = SecretDraft(secret)
+        draft.username = "grace"
+        #expect(!draft.otpIsInvalid(for: "site"))
+        #expect(draft.secret(for: "site").otpUri == secret.otpUri)
+        draft.otp = ""
+        #expect(draft.secret(for: "site").otpUri == nil)
+    }
+
+    @Test @MainActor func aSearchSaysWhereItFoundTheLetters() {
+        let entries: [Entry] = [.named("clients/été/github"), .named("bank"), .named("git/bank")]
+        let search = EntrySearch()
+        #expect(search.hits(in: entries, for: " ").map(\.entry) == entries)
+        let hits = search.hits(in: entries, for: "ete hub")
+        #expect(hits.map(\.entry.path) == ["clients/été/github"])
+        #expect(hits.first?.folderPositions == [8, 9, 10])
+        #expect(hits.first?.namePositions == [3, 4, 5])
+        // Another list, the same words.
+        #expect(search.hits(in: [.named("hub/ete")], for: "ete hub").map(\.entry.path) == ["hub/ete"])
+        #expect(search.hits(in: entries, for: "git bank").map(\.entry.path) == ["git/bank"])
+    }
+
     @Test func aDraftSaysWhichFieldIsWrong() {
         var draft = SecretDraft()
         draft.env = "2FA"

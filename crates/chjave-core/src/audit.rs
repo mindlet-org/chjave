@@ -14,7 +14,8 @@ use crate::generate::estimate_entropy;
 use crate::git::Commit;
 use crate::gpg::Key;
 use crate::keys::KnownKeys;
-use crate::space::full_name;
+use crate::secret::Secret;
+use crate::space::{Event, full_name};
 use crate::store::Store;
 
 /// Two years: past that, a password is "old". Only a tip: changing a good
@@ -108,16 +109,18 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
         }
     }
 
-    for entry in &entries {
-        // Probably a contract or a key: nothing a password check can say.
-        if store.is_orphan(&entry.path) {
-            audit.orphans.push(entry.path.clone());
-            continue;
-        }
-        let Ok(secret) = store.read(&entry.path) else {
+    // Probably a contract or a key: nothing a password check can say.
+    let (orphans, entries): (Vec<_>, Vec<_>) = entries
+        .into_iter()
+        .partition(|entry| store.is_orphan(&entry.path));
+    audit.orphans = orphans.into_iter().map(|entry| entry.path).collect();
+    let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+    for (entry, read) in entries.iter().zip(store.read_all(&paths)?) {
+        let Ok(content) = read else {
             audit.unreadable.push(entry.path.clone());
             continue;
         };
+        let secret = Secret::parse(&String::from_utf8_lossy(&content));
         audit.checked += 1;
         let password = secret.password.trim();
         let is_dev = secret.env().is_some();
@@ -159,6 +162,7 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
     // entry may have been written in the store, then in a shared folder.
     let mut touched = Vec::new();
     let mut unshared = Vec::new();
+    let mut renames = Vec::new();
     for space in store.spaces().unwrap_or_default() {
         let named = |paths: Vec<String>| -> Vec<String> {
             paths
@@ -172,19 +176,28 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
                 .map(|(commit, paths)| (commit, named(paths)))
                 .collect::<Vec<_>>()
         };
-        touched.extend(of_space(space.repository.touched().unwrap_or_default()));
+        let of_this_space = space.repository.touched().unwrap_or_default();
+        renames.extend(renames_in(&space.folder, &of_this_space));
+        touched.extend(of_space(of_this_space));
         unshared.extend(of_space(space.repository.unshared().unwrap_or_default()));
     }
     // Newest first: a path named twice keeps the latest removal.
     touched.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
     unshared.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
     let changed = passwords_changed(&touched);
+    // The oldest first. Dates are seconds: those of one space keep their order.
+    renames.sort_by_key(|(date, ..)| *date);
     for (commit, paths) in unshared {
         let person = Change::read(&commit.message).previous;
         for path in paths {
-            let changed_since = changed
-                .get(path.as_str())
-                .is_some_and(|date| *date > commit.date);
+            // Under each of its names since then: moving an entry does not
+            // change its password.
+            let names = names_since(&path, commit.date, &renames);
+            let changed_since = names
+                .iter()
+                .filter_map(|name| changed.get(name.as_str()))
+                .any(|date| *date > commit.date);
+            let path = names.into_iter().next_back().unwrap_or(path);
             let known = audit.to_change.iter().any(|item| item.path == path);
             if !changed_since && !known && entries.iter().any(|entry| entry.path == path) {
                 audit.to_change.push(ToChange {
@@ -215,6 +228,35 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
         })
         .collect();
     Ok(audit)
+}
+
+/// The entries and folders of a space given another name, the oldest first:
+/// when, from what, to what. `touched` comes with the newest first.
+fn renames_in(
+    space: &str,
+    touched: &[(Commit, Vec<String>)],
+) -> impl Iterator<Item = (u64, String, String)> {
+    touched.iter().rev().filter_map(move |(commit, _)| {
+        let change = Event {
+            space: space.to_string(),
+            commit: commit.clone(),
+        }
+        .change();
+        (change.kind == Kind::Renamed).then_some((commit.date, change.previous, change.path))
+    })
+}
+
+/// The names `path` had since `date`, the one it has now last.
+fn names_since(path: &str, date: u64, renames: &[(u64, String, String)]) -> Vec<String> {
+    let mut names = vec![path.to_string()];
+    for (_, from, to) in renames.iter().filter(|(when, ..)| *when >= date) {
+        let moved = names.last().and_then(|name| {
+            let rest = name.strip_prefix(from.as_str())?;
+            (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
+        });
+        names.extend(moved);
+    }
+    names
 }
 
 /// When the password of each entry last changed, from the commit messages,

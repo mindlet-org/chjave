@@ -180,3 +180,18 @@ fn mv_moves_a_whole_folder() {
     );
     assert_ne!(sandbox.as_camille(&["show", "perso/aurore/ovh"]).code, 0);
 }
+
+#[test]
+fn mv_changes_only_the_capitals_of_a_name() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_entry("clients/ovh");
+    let entry = sandbox.run(&["mv", "clients/ovh", "clients/OVH"]);
+    assert_eq!(entry.code, 0, "{}", entry.err);
+    let folder = sandbox.run(&["mv", "clients", "Clients"]);
+    assert_eq!(folder.code, 0, "{}", folder.err);
+    assert_eq!(sandbox.paths(), ["Clients/OVH"]);
+    let shown = sandbox.run(&["show", "Clients/OVH"]);
+    assert_eq!(shown.out, "pw-clients/ovh\n");
+}

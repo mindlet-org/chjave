@@ -101,7 +101,7 @@ struct VaultModelTests {
         let model = try model("mail", "site")
         await model.refresh()
         await #expect(throws: VaultError.EntryExists(path: "site")) {
-            try await model.update("mail", .with(password: "new"), movingTo: "site")
+            try await model.update("mail", from: .with(), to: .with(password: "new"), movingTo: "site")
         }
         #expect(model.entries.map(\.path) == ["mail", "site"])
     }

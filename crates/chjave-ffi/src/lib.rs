@@ -7,7 +7,6 @@
 //! Every function here blocks until it is done: Swift calls them off the
 //! main thread.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -50,6 +49,8 @@ pub enum VaultError {
     EntryExists { path: String },
     #[error("{path} is not a valid entry name")]
     InvalidName { path: String },
+    #[error("{path} holds something that is not text")]
+    NotText { path: String },
     #[error("GnuPG is not installed")]
     GpgMissing,
     #[error("the private key {key} is not on this machine")]
@@ -129,6 +130,7 @@ impl From<chjave_core::Error> for VaultError {
             Core::EntryNotFound { path } => Self::EntryNotFound { path },
             Core::EntryExists { path } => Self::EntryExists { path },
             Core::InvalidName { path } => Self::InvalidName { path },
+            Core::NotText { path } => Self::NotText { path },
             Core::GpgMissing => Self::GpgMissing,
             Core::KeyMissing { key } => Self::KeyMissing { key },
             Core::KeyLocked { detail } => Self::KeyLocked { detail },
@@ -220,25 +222,6 @@ impl Entry {
             name: entry.name,
         }
     }
-
-    fn to_core(&self) -> store::Entry {
-        store::Entry {
-            path: self.path.clone(),
-            folder: self.folder.clone(),
-            name: self.name.clone(),
-        }
-    }
-}
-
-/// An entry that matches a search.
-#[derive(uniffi::Record)]
-pub struct SearchHit {
-    pub entry: Entry,
-    /// Which characters of `entry.name` were found, counted in Unicode
-    /// scalars from the start of the name. This is what a list highlights.
-    pub name_positions: Vec<u32>,
-    /// The same for `entry.folder`: why this entry and not its namesake.
-    pub folder_positions: Vec<u32>,
 }
 
 /// What a folder holds, without decrypting anything. Each entry is there once.
@@ -956,11 +939,12 @@ impl Vault {
         Ok(())
     }
 
-    /// Replaces the content of an entry. The old content is read first, to
-    /// write in the history which fields changed (their names, not values).
-    pub fn update(&self, path: String, secret: SecretData) -> Result<()> {
-        let secret = Secret::from(secret);
+    /// Writes in an entry what a form changed, from `opened` to `edited`. The
+    /// entry is read again first: what a sync brought while the form was open
+    /// stays. The history gets the names of the fields, not their values.
+    pub fn update(&self, path: String, opened: SecretData, edited: SecretData) -> Result<()> {
         let before = self.store.read(&path)?;
+        let secret = before.with_changes(&opened.into(), &edited.into());
         let changed = before.changed_fields(&secret);
         if changed.is_empty() {
             return Ok(());
@@ -1562,33 +1546,39 @@ pub fn describe_change(commit: Commit) -> Change {
     }
 }
 
-/// Keeps the entries that match `query`, best first. An empty query keeps
-/// everything, in the order given.
+/// A list of entries, read once and searched at each letter typed.
+#[derive(uniffi::Object)]
+pub struct EntryIndex(search::Index);
+
+/// An entry of an `EntryIndex` that matches a query.
+#[derive(uniffi::Record)]
+pub struct EntryMatch {
+    /// Its place in the list.
+    pub index: u32,
+    /// Which characters of its path were found, counted in Unicode scalars.
+    pub positions: Vec<u32>,
+}
+
 #[uniffi::export]
-pub fn search_entries(entries: Vec<Entry>, query: String) -> Vec<SearchHit> {
-    let core: Vec<store::Entry> = entries.iter().map(Entry::to_core).collect();
-    let mut by_path: HashMap<String, Entry> = entries
-        .into_iter()
-        .map(|entry| (entry.path.clone(), entry))
-        .collect();
-    search::search(&core, &query)
-        .into_iter()
-        .filter_map(|hit| {
-            Some(SearchHit {
-                folder_positions: hit
-                    .folder_positions()
-                    .into_iter()
-                    .map(|position| position as u32)
-                    .collect(),
-                name_positions: hit
-                    .name_positions()
-                    .into_iter()
-                    .map(|position| position as u32)
-                    .collect(),
-                entry: by_path.remove(&hit.entry.path)?,
+impl EntryIndex {
+    /// `paths` with the most used first: between two that match as well, the
+    /// first one wins.
+    #[uniffi::constructor]
+    pub fn new(paths: Vec<String>) -> Self {
+        Self(search::Index::new(paths.iter().map(String::as_str)))
+    }
+
+    /// The entries that match `query`, best first.
+    pub fn search(&self, query: &str) -> Vec<EntryMatch> {
+        self.0
+            .search(query)
+            .into_iter()
+            .map(|found| EntryMatch {
+                index: found.index as u32,
+                positions: found.positions.into_iter().map(|at| at as u32).collect(),
             })
-        })
-        .collect()
+            .collect()
+    }
 }
 
 /// The two-factor code valid at `unix_seconds` for an `otpauth://` address.

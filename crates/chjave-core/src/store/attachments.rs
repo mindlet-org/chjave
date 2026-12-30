@@ -17,6 +17,7 @@ use crate::error::{Error, Result};
 use crate::files::{Before, write_atomically};
 use crate::git::{Commit, Conflict};
 use crate::space::Space;
+use crate::turn::Turn;
 
 /// A file kept with an entry. Known without decrypting it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +166,7 @@ impl Store {
         if files.is_empty() {
             return Ok(());
         }
+        let _turn = Turn::take();
         let mut before: Vec<Before> = Vec::new();
         let written = (|| {
             for (_, file, new) in files {
@@ -294,7 +296,7 @@ impl Store {
         owners(path).next().is_some() && !self.is_attachment(path)
     }
 
-    fn files_folder(&self, path: &str) -> PathBuf {
+    pub(super) fn files_folder(&self, path: &str) -> PathBuf {
         self.root.join(format!("{path}{SUFFIX}"))
     }
 

@@ -218,15 +218,30 @@ fn check(ctx: &Ctx, args: &EditArgs) -> Result<(), Failure> {
     {
         return Err(Failure::Usage(m.bad_day(day)));
     }
+    one_line(ctx, &[("--user", &args.user), ("--url", &args.url)])?;
     if args.reads_input() && io::stdin().is_terminal() {
         return Err(Failure::Usage(m.edit_stdin_is_terminal()));
     }
     Ok(())
 }
 
+/// An entry has one field on each line: with a new line in it, the end of a
+/// name would be read back as another field.
+pub(super) fn one_line(ctx: &Ctx, options: &[(&str, &Option<String>)]) -> Result<(), Failure> {
+    let wrong = options.iter().find(|(_, value)| {
+        value
+            .as_deref()
+            .is_some_and(|it| it.contains(char::is_control))
+    });
+    match wrong {
+        Some((option, _)) => Err(Failure::Usage(ctx.m.not_one_line(option))),
+        None => Ok(()),
+    }
+}
+
 /// A key file or a JSON credential, added with `--from-file`: it has no
 /// fields, and a line written among its own would break it.
-fn is_key_file(secret: &Secret) -> bool {
+pub(super) fn is_key_file(secret: &Secret) -> bool {
     let first = secret.password.trim();
     first.starts_with("-----BEGIN ") || (first.starts_with('{') && !secret.notes.is_empty())
 }
@@ -270,12 +285,12 @@ fn from_options(ctx: &Ctx, args: &EditArgs, old: &Secret) -> Result<Secret, Fail
         new.otp_uri = Some(otp::address(&next_line(), name)?);
     }
     if args.notes_stdin {
-        new.notes = input
-            .map_while(Result::ok)
-            .collect::<Vec<_>>()
-            .join("\n")
-            .trim()
-            .to_string();
+        // All of it or nothing: cut at a byte that is not text, the end of
+        // the notes would be lost without a word.
+        let lines = input
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| Failure::with_detail(m.input_not_text(), error.to_string()))?;
+        new.notes = lines.join("\n").trim().to_string();
     }
     Ok(new)
 }

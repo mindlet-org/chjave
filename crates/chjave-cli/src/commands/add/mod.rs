@@ -19,7 +19,7 @@ pub mod form;
 
 use std::io::{self, BufRead, IsTerminal};
 
-use chjave_core::dev::{Day, is_variable_name};
+use chjave_core::dev::{Day, Reference, is_variable_name};
 use chjave_core::generate::generate;
 use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
@@ -28,6 +28,7 @@ use chjave_core::store::Store;
 
 use self::ask::Screen;
 use self::form::{Form, Key, Knowledge, Progress};
+use super::edit::one_line;
 use super::sync::send_after_change;
 use super::{DOT, copy, recipe};
 use crate::cli::AddArgs;
@@ -45,6 +46,7 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
         return add_file(ctx, &store, args, file);
     }
     check_dev_options(ctx, args)?;
+    one_line(ctx, &[("--user", &args.user), ("--url", &args.url)])?;
     // Any option that settles the password means "no question". A secret
     // for developers is pasted, not answered: it is scripted too.
     let scripted = args.r#gen
@@ -132,7 +134,7 @@ fn add_file(ctx: &Ctx, store: &Store, args: &AddArgs, file: &std::path::Path) ->
     ctx.err.line(
         Line::more()
             .dim(m.file_reference_hint())
-            .text(format!("NAME=chjave://{path}?file")),
+            .text(format!("NAME={}?file", Reference::to_entry(&path))),
     );
     if let Some(warning) = sending.warning {
         ctx.err.line(warning);

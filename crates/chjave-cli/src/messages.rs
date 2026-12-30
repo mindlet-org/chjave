@@ -920,6 +920,20 @@ impl Messages {
         )
     }
 
+    pub fn not_text(&self, path: &str) -> String {
+        match self.lang {
+            Lang::En => format!("“{path}” holds something that is not text."),
+            Lang::Fr => format!("« {path} » contient autre chose que du texte."),
+        }
+    }
+
+    pub fn not_text_why(&self) -> &'static str {
+        self.pick(
+            "Written again from here, those bytes would be lost: nothing was changed.",
+            "Réécrits d'ici, ces octets seraient perdus : rien n'a été modifié.",
+        )
+    }
+
     pub fn store_missing(&self, place: &str) -> String {
         match self.lang {
             Lang::En => format!("There is no password store at {place}."),

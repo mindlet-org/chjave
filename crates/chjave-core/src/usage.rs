@@ -106,19 +106,27 @@ impl Usage {
         let turn = File::create(file.with_extension("lock"))?;
         // A disk that knows no lock is no reason to remember nothing.
         let _ = turn.lock();
-        let mut usage = match fs::read(file) {
-            Ok(bytes) => match serde_json::from_slice(&bytes) {
-                Ok(usage) => usage,
-                Err(_) => {
-                    fs::rename(file, file.with_extension("broken.json"))?;
-                    Self::default()
-                }
-            },
-            Err(error) if error.kind() == ErrorKind::NotFound => Self::default(),
+        let before = match fs::read(file) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
             Err(error) => return Err(error.into()),
+        };
+        let mut usage = match serde_json::from_slice(&before) {
+            Ok(usage) => usage,
+            Err(_) => {
+                if !before.is_empty() {
+                    fs::rename(file, file.with_extension("broken.json"))?;
+                }
+                Self::default()
+            }
         };
         change(&mut usage);
         let json = serde_json::to_vec_pretty(&usage).map_err(io::Error::other)?;
+        // Reading an entry again teaches nothing new, most of the time: the
+        // disk is not made to wait for that.
+        if json == before {
+            return Ok(());
+        }
         write_atomically(file, &json)
     }
 
@@ -204,6 +212,8 @@ impl Usage {
 
     /// Carries what is known of `from` over to its new name `to`.
     pub fn rename(&mut self, from: &str, to: &str) {
+        // What was noted for another entry of that name says nothing of it.
+        self.records.remove(to);
         if let Some(record) = self.records.remove(from) {
             self.records.insert(to.to_string(), record);
         }
@@ -228,14 +238,14 @@ impl Usage {
             let moved: Vec<(String, String)> = self
                 .records
                 .keys()
-                // A message says "clients" for the entry or for the folder:
-                // what is still in the store did not move.
-                .filter(|path| !exists(path))
                 .filter_map(|path| {
                     let rest = path.strip_prefix(from.as_str())?;
                     (rest.is_empty() || rest.starts_with('/'))
                         .then(|| (path.clone(), format!("{}{rest}", change.path)))
                 })
+                // A message says "clients" for the entry or for the folder:
+                // what is still in the store did not move.
+                .filter(|(path, _)| !exists(path))
                 .collect();
             for (old, new) in moved {
                 match change.kind {
