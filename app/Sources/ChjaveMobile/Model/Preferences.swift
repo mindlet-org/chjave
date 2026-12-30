@@ -34,6 +34,9 @@ enum Preferences {
 
     static let lockDelays = [0, 60, 300, 900]
     static let clipboardDelays = [30, 60, 90, 180]
+    /// Seconds before a password shown on screen is masked again: enough to
+    /// type it on another device.
+    static let revealLifetime = 30.0
 
     static var remote: String {
         get { UserDefaults.standard.string(forKey: remoteKey) ?? "" }

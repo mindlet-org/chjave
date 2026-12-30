@@ -68,6 +68,8 @@ private func describe(_ error: VaultError) -> String {
         String(localized: "An entry named \(path) already exists.")
     case .InvalidName:
         String(localized: "This name cannot be used for an entry.")
+    case .NotText(let path):
+        String(localized: "\(path) holds something that is not text. Written again from here, it would be lost: nothing was changed.")
     // GnuPG and its locks: on the Mac only.
     case .GpgMissing, .KeyringBlocked, .Gpg, .OpenPgp:
         String(localized: "This file cannot be decrypted. It may be damaged, or written in a way Chjave does not read yet.")

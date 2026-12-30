@@ -52,7 +52,7 @@ private struct SyncLabel: View {
             SystemLabel("\(count) to send")
         case .upToDate:
             if let lastSync {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
+                TimelineView(.clock(every: 30)) { context in
                     // Without the age where there is no room for it.
                     ViewThatFits(in: .horizontal) {
                         SystemLabel("Up to date · \(age(of: lastSync, at: context.date), format: .relative(presentation: .named, unitsStyle: .abbreviated))")

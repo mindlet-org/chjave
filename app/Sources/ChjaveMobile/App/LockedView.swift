@@ -6,6 +6,9 @@ import SwiftUI
 /// back when it fails. Nothing of the store shows before.
 struct LockedView: View {
     @Environment(PhoneVault.self) private var vault
+    @Environment(\.scenePhase) private var scenePhase
+    /// Face ID was asked since the app came to the front.
+    @State private var hasAsked = false
     @State private var isAskingPassphrase = false
     @State private var passphrase = ""
     @State private var work = Work()
@@ -44,10 +47,23 @@ struct LockedView: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
         .background(Color.paper)
-        .task {
-            canUseFaceID = FaceID.isOn
-            if canUseFaceID { await faceID() } else { isAskingPassphrase = true }
+        .onChange(of: scenePhase, initial: true) { greet() }
+    }
+
+    /// Asks for the face, once each time the app comes to the front. Behind
+    /// it nobody would see the question, and its answer would be an error;
+    /// and Face ID itself takes the front for a moment.
+    private func greet() {
+        if scenePhase == .background { hasAsked = false }
+        guard scenePhase == .active, !hasAsked else { return }
+        hasAsked = true
+        canUseFaceID = FaceID.isOn
+        guard canUseFaceID else {
+            isAskingPassphrase = true
+            return
         }
+        guard !isAskingPassphrase, !vault.wasLockedByHand else { return }
+        Task { await faceID() }
     }
 
     private var passphraseField: some View {
@@ -121,6 +137,6 @@ struct LockedView: View {
 
     private func enter() async {
         guard !passphrase.isEmpty else { return }
-        if await work.completes({ try await vault.unlock(passphrase: passphrase) }) { passphrase = "" }
+        if await work.completes({ try await vault.unlock(typing: passphrase) }) { passphrase = "" }
     }
 }

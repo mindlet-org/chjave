@@ -2,7 +2,7 @@ import ChjaveCore
 import ChjaveKit
 import Foundation
 import Observation
-import UIKit
+import SwiftUI
 
 /// The vault of the iPhone: the one of the package, opened with OpenPGP and
 /// Git in this process, and closed until Face ID or the passphrase.
@@ -30,6 +30,9 @@ final class PhoneVault: VaultModel {
 
     let keyring = Keyring()
 
+    /// Locked with the button of the settings: Face ID then waits to be asked,
+    /// or it would open at once what was just closed.
+    @ObservationIgnored private(set) var wasLockedByHand = false
     @ObservationIgnored private var leftAt: Date?
     /// The next update of the list sorts it by use again.
     @ObservationIgnored private var sortsByUse = true
@@ -87,6 +90,13 @@ final class PhoneVault: VaultModel {
         if keyring.secretKeys().isEmpty { loadKey() }
         try await offMain { [keyring] in try keyring.unlock(passphrase: passphrase) }
         try open()
+        wasLockedByHand = false
+    }
+
+    /// With the passphrase as the person typed it: Face ID gives it next time.
+    func unlock(typing passphrase: String) async throws {
+        try await unlock(passphrase: passphrase)
+        FaceID.keep(passphrase)
     }
 
     /// After the setup, with a key it just unlocked.
@@ -103,29 +113,38 @@ final class PhoneVault: VaultModel {
         keyring.lock()
         close()
         notice = nil
+        leftAt = nil
         stage = .locked
+    }
+
+    func lockByHand() {
+        lock()
+        wasLockedByHand = true
     }
 
     /// The app went to the background: the vault locks when it comes back
     /// too late, or at once if the delay is zero.
     func didLeave() {
+        wasLockedByHand = false
         guard stage == .open else { return }
         leftAt = .now
-        if Preferences.lockDelay == 0 { lock() }
+        lockIfLeftTooLong()
     }
 
     func didReturn() {
-        defer { leftAt = nil }
-        guard stage == .open, let leftAt else { return }
-        if Date.now.timeIntervalSince(leftAt) >= Double(Preferences.lockDelay) {
-            lock()
-        } else {
-            sortsByUse = true
-            Task {
-                await refresh()
-                await synchronize()
-            }
+        lockIfLeftTooLong()
+        guard stage == .open, leftAt != nil else { return }
+        leftAt = nil
+        sortsByUse = true
+        Task {
+            await refresh()
+            await synchronize()
         }
+    }
+
+    private func lockIfLeftTooLong() {
+        guard let leftAt, Date.now.timeIntervalSince(leftAt) >= Double(Preferences.lockDelay) else { return }
+        lock()
     }
 
     /// Forgets the store, the keys and the settings of this iPhone. Its access
@@ -159,13 +178,9 @@ final class PhoneVault: VaultModel {
         return fresh.filter { place[$0.path] == nil } + known.map(\.0)
     }
 
-    /// Decrypts an entry, and remembers that it was used.
+    /// Looking at an entry is not using it: a copy is.
     override func read(_ path: String) async throws -> SecretData {
-        let secret = try await withVault { vault in
-            let secret = try vault.read(path: path)
-            vault.markUsed(path: path)
-            return secret
-        }
+        let secret = try await super.read(path)
         // The core just learnt whether it has a two-factor code.
         Task { await refresh() }
         return secret
@@ -189,16 +204,19 @@ final class PhoneVault: VaultModel {
             case .username: secret.username ?? ""
             case .address: secret.url ?? ""
             case .code: try secret.oneTimeCode().code
+            case .notes: secret.notes
             }
         guard !value.isEmpty else { throw kind == .username ? NothingToCopy.username : .field }
         copy(value, as: kind, of: path)
     }
 
-    /// Copies a value already decrypted.
+    /// Copies a value already decrypted, and remembers that the entry was used.
     func copy(_ value: String, as kind: CopyNotice.Kind, of path: String) {
         let delay = Preferences.clipboardDelay
         Clipboard.copy(value, for: delay)
         notice = CopyNotice(kind: kind, path: path, until: .now.addingTimeInterval(Double(delay)))
+        AccessibilityNotification.Announcement(kind.title).post()
+        Task { await markUsed(path) }
     }
 
     func clearClipboard() {
@@ -211,15 +229,18 @@ final class PhoneVault: VaultModel {
     /// Started in the app, a sync finishes even if the person leaves it: iOS
     /// gives the time a push needs.
     override func synchronize() async {
-        let time = UIApplication.shared.beginBackgroundTask(withName: "sync")
-        defer { UIApplication.shared.endBackgroundTask(time) }
+        let time = BackgroundTime("sync")
+        defer { time.giveBack() }
         await super.synchronize()
     }
 
     override func didSynchronize(_ results: [SpaceSync], with vault: Vault) {
-        let changed = results.changedEntries
+        // Erased while the network answered: iOS must not learn it again.
+        guard stage != .setup else { return }
+        let changed = results.received.changedEntries
+        let isOpen = stage == .open
         Task {
-            await AutoFill.update(from: vault, changed: changed, isOpen: true)
+            await AutoFill.update(from: vault, changed: changed, isOpen: isOpen)
             // It learns which entries have a two-factor code: the list says it.
             if stage == .open { await refresh() }
         }
@@ -229,11 +250,13 @@ final class PhoneVault: VaultModel {
     /// without decrypting anything. The SSH key stays readable after the
     /// first unlock of the iPhone.
     func synchronizeInBackground() async {
+        // Nobody came back to be locked out: the keys do not wait for it.
+        lockIfLeftTooLong()
         if stage == .open { return await synchronize() }
         guard stage == .locked, let vault = try? openStore(),
-            (try? await offMain({ try vault.syncSpaces() })) != nil
+            let results = try? await offMain({ try vault.syncSpaces() })
         else { return }
-        await AutoFill.update(from: vault, changed: [], isOpen: false)
+        await AutoFill.update(from: vault, changed: results.received.changedEntries, isOpen: false)
     }
 
     // MARK: The way in
@@ -265,10 +288,20 @@ final class PhoneVault: VaultModel {
     }
 }
 
-extension [SpaceSync] {
-    /// The entries a sync brought with another content.
-    var changedEntries: [String] {
-        flatMap { $0.report?.received ?? [] }
-            .flatMap { describeChange(commit: $0).path.split(separator: ", ").map(String.init) }
+/// The time iOS gives to finish something once the person left the app. It is
+/// given back at the end, or when iOS asks for it: an app that keeps it is
+/// stopped, with the vault half way through a sync.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.giveBack() }
+    }
+
+    func giveBack() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

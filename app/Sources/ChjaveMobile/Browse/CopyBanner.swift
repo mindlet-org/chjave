@@ -7,7 +7,7 @@ struct CopyBanner: View {
     let notice: CopyNotice
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.countdown(to: notice.until)) { context in
             let left = max(0, Int(notice.until.timeIntervalSince(context.date).rounded(.up)))
             HStack(spacing: 10) {
                 Rectangle()
@@ -15,7 +15,7 @@ struct CopyBanner: View {
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    SystemLabel(title, color: .ink)
+                    SystemLabel(verbatim: notice.kind.title, color: .ink)
                     Text("\(notice.path) · cleared in \(left) s")
                         .font(.inter(13, relativeTo: .footnote))
                         .foregroundStyle(.secondaryInk)
@@ -35,14 +35,5 @@ struct CopyBanner: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var title: LocalizedStringKey {
-        switch notice.kind {
-        case .password: "Password copied"
-        case .code: "2FA code copied"
-        case .username: "Username copied"
-        case .address: "Address copied"
-        }
     }
 }

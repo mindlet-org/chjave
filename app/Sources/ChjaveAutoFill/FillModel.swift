@@ -73,6 +73,8 @@ final class FillModel {
     @ObservationIgnored private var searching: Task<Void, Never>?
     /// The choice that waits for the passphrase.
     @ObservationIgnored private var waiting: (path: String, insists: Bool)?
+    /// The screen is gone: what was on its way opens nothing any more.
+    @ObservationIgnored private var isClosed = false
 
     init(_ need: Need, for identifiers: [ASCredentialServiceIdentifier], entry: String? = nil) {
         self.need = need
@@ -102,10 +104,10 @@ final class FillModel {
                 )
                 return (vault, try site.map { try vault.siteOffers(site: $0) } ?? [])
             }
+            guard !isClosed else { return }
             self.vault = vault
             self.offers = offers.filter(suits)
-            // Turned on after the last sync: iOS knows no entry yet.
-            Task { await AutoFill.publish(from: vault) }
+            Task { await AutoFill.publishIfNone(from: vault) }
         } catch {
             failure = describe(error)
         }
@@ -146,6 +148,9 @@ final class FillModel {
         }
         let (page, query) = (page, query)
         searching = Task {
+            // Two letters typed one after the other: the second is enough.
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
             let results = await offMain { Self.offers(of: vault, for: page, query: query) }
             // Another letter was typed meanwhile.
             guard !Task.isCancelled else { return }
@@ -158,10 +163,15 @@ final class FillModel {
         case .site(let site):
             (try? vault.searchOffers(site: site, query: query)) ?? []
         case .unnamed:
-            searchEntries(entries: (try? vault.entries()) ?? [], query: query)
-                .map { SiteOffer(entry: $0.entry, fit: .unknown, address: nil) }
+            unnamedOffers(among: (try? vault.entries()) ?? [], query: query)
         case .refused:
             []
+        }
+    }
+
+    private nonisolated static func unnamedOffers(among entries: [Entry], query: String) -> [SiteOffer] {
+        EntryIndex(paths: entries.map(\.path)).search(query: query).map {
+            SiteOffer(entry: entries[Int($0.index)], fit: .unknown, address: nil)
         }
     }
 
@@ -256,12 +266,21 @@ final class FillModel {
         isAskingPassphrase = false
     }
 
+    /// With the passphrase as the person typed it: Face ID gives it next time.
+    func open(typing passphrase: String) async throws {
+        try await open(passphrase: passphrase)
+        if isOpen { FaceID.keep(passphrase) }
+    }
+
     /// Throws when the passphrase is not the right one.
-    func open(passphrase: String) async throws {
+    private func open(passphrase: String) async throws {
+        guard !isClosed else { return }
         if keyring.secretKeys().isEmpty, let key = try Keychain.read(.secretKey) {
             _ = try keyring.importSecretKeys(data: key)
         }
         try await offMain { [keyring] in try keyring.unlock(passphrase: passphrase) }
+        // Closed meanwhile: iOS may keep this process, and the keys with it.
+        guard !isClosed else { return keyring.clear() }
         isOpen = true
         isAskingPassphrase = false
         failure = nil
@@ -285,6 +304,7 @@ final class FillModel {
 
     /// Forgets the keys.
     func close() {
+        isClosed = true
         searching?.cancel()
         keyring.clear()
         isOpen = false

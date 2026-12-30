@@ -17,7 +17,7 @@ struct KeyStep: View {
                 command: String(localized: "gpg --armor --export-secret-keys YOUR-KEY > key.asc")
             )
         }
-        SystemLabel(verbatim: found, color: .ink)
+        SystemLabel(verbatim: setup.found, color: .ink)
         choice(title: "Import a file", icon: .Icons.importFile) {
             isImporting = true
         }
@@ -38,11 +38,6 @@ struct KeyStep: View {
                 setup.importKey(data)
             }
         }
-    }
-
-    /// "11 entries · 3 folders": what the clone brought.
-    private var found: String {
-        String(localized: "\(setup.entryCount) entries") + " · " + String(localized: "\(setup.folderCount) folders")
     }
 
     private func choice(title: LocalizedStringKey, icon: ImageResource, action: @escaping () -> Void) -> some View {

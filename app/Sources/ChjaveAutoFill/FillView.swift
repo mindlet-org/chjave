@@ -302,6 +302,6 @@ struct PassphraseSheet: View {
 
     private func enter() async {
         guard !passphrase.isEmpty else { return }
-        await opening.completes { try await model.open(passphrase: passphrase) }
+        await opening.completes { try await model.open(typing: passphrase) }
     }
 }

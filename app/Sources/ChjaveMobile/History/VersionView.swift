@@ -13,7 +13,7 @@ struct VersionView: View {
     @State private var old: SecretData?
     @State private var current: SecretData?
     @State private var failure: String?
-    @State private var isRevealed = false
+    @State private var reveal = Reveal()
     @State private var isRestoring = false
 
     var body: some View {
@@ -52,6 +52,7 @@ struct VersionView: View {
             }
         }
         .task { await load() }
+        .whenLeft(reveal.hide)
     }
 
     private func content(_ old: SecretData) -> some View {
@@ -77,17 +78,16 @@ struct VersionView: View {
 
     private func line(_ field: EntryField, _ old: SecretData) -> some View {
         FieldRow(title: field.title) {
-            Text(verbatim: field.display(in: old, revealed: isRevealed))
+            FieldText(field: field, secret: old, isRevealed: reveal.isOn)
                 .font(field == .password ? .mono(17, weight: .regular, relativeTo: .body) : .inter(17))
                 .foregroundStyle(.ink)
-                .privacySensitive(field == .password)
             if !route.isCurrent, differences.contains(field) {
                 SystemLabel("Changed since", color: .warning)
             }
         } trailing: {
             if field == .password {
-                IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
-                    isRevealed.toggle()
+                IconButton(icon: reveal.isOn ? .Icons.eyeoff : .Icons.eye, label: reveal.isOn ? "Hide the password" : "Reveal the password") {
+                    reveal.toggle(for: Preferences.revealLifetime)
                 }
                 IconButton(icon: .Icons.copy, label: "Copy the password") {
                     vault.copy(old.password, as: .password, of: route.path)
@@ -135,7 +135,7 @@ struct RestoreSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: field.title)
                                     .font(.inter(17))
-                                Text(verbatim: field.display(in: old))
+                                FieldText(field: field, secret: old)
                                     .font(.inter(14))
                                     .foregroundStyle(.secondaryInk)
                                     .lineLimit(1)

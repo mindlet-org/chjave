@@ -120,14 +120,11 @@ struct OtpSheet: View {
             Text(verbatim: EntryField.otpName(uri))
                 .font(.inter(20, weight: .semibold, relativeTo: .title3))
                 .foregroundStyle(.ink)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let code = OtpCode.from(uri, at: context.date) ?? first
+            LiveCode(address: uri) { live in
+                let code = live ?? first
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: code.spaced)
-                        .font(.mono(34, weight: .regular, relativeTo: .largeTitle))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    ProgressBar(fraction: Double(code.remaining) / Double(max(code.period, 1)))
+                    CodeText(code: code)
+                    CodeBar(period: code.period)
                     SystemLabel(verbatim: "TOTP · \(code.code.count) · \(code.period) s")
                 }
             }

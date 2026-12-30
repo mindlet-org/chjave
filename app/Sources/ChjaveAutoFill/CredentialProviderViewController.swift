@@ -44,8 +44,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     // MARK: What it gets
 
     private func show(_ model: FillModel) {
+        self.model?.close()
         self.model = model
-        model.answer = { [weak self] in self?.finish($0) }
+        model.answer = { [weak self, weak model] answer in
+            guard let self, let model, model === self.model else { return }
+            finish(answer)
+        }
         host(FillView(model: model))
     }
 
@@ -58,8 +62,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         host.didMove(toParent: self)
     }
 
+    /// One answer for each request: a second one is an error for iOS.
     private func finish(_ answer: FillModel.Answer) {
         model?.close()
+        model = nil
         switch answer {
         case .password(let user, let password):
             extensionContext.completeRequest(withSelectedCredential: ASPasswordCredential(user: user, password: password))

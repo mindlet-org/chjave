@@ -18,6 +18,7 @@ struct ReceivedCodeView: View {
     let received: ReceivedCode
 
     @State private var query = ""
+    @State private var search = EntrySearch()
     @State private var hasSuggested = false
     /// Where it was added.
     @State private var destination: String?
@@ -116,19 +117,14 @@ struct ReceivedCodeView: View {
         }
     }
 
-    private var hits: [SearchHit] {
-        guard query.nonBlank != nil else {
-            return vault.entries.map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
-        }
-        return searchEntries(entries: vault.entries, query: query)
-    }
+    private var hits: [SearchHit] { search.hits(in: vault.entries, for: query) }
 
     /// Searches the name of the site, once, when that finds something.
     private func suggest(_ code: OtpCode) {
         guard !hasSuggested, !vault.entries.isEmpty else { return }
         hasSuggested = true
         guard query.isEmpty, let issuer = code.issuer?.nonBlank,
-            !searchEntries(entries: vault.entries, query: issuer).isEmpty
+            !search.hits(in: vault.entries, for: issuer).isEmpty
         else { return }
         query = issuer
     }
@@ -145,13 +141,14 @@ struct ReceivedCodeView: View {
 
     private func add(to path: String, replaces: Bool = false) async {
         await saving.completes {
-            var draft = EntryDraft(path: path, secret: try await vault.read(path))
+            let opened = try await vault.read(path)
+            var draft = EntryDraft(path: path, secret: opened)
             guard replaces || draft.fields.otp.nonBlank == nil else {
                 replacing = path
                 return
             }
             draft.fields.otp = received.uri
-            try await vault.update(path, draft.secret, movingTo: path)
+            try await vault.update(path, from: opened, to: draft.secret)
             destination = path
         }
     }
