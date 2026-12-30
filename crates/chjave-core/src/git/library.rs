@@ -13,7 +13,7 @@ use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 
 use data_encoding::BASE64_NOPAD;
 use git2::build::{CheckoutBuilder, RepoBuilder};
@@ -823,6 +823,7 @@ impl Library {
         exchange: &'a Exchange,
         work: impl FnOnce(RemoteCallbacks<'a>) -> std::result::Result<T, git2::Error>,
     ) -> Result<T> {
+        give_up_on_silence();
         let mut callbacks = RemoteCallbacks::new();
         let access = &self.access;
         let (ssh, https) = access.login(url);
@@ -892,6 +893,28 @@ impl Library {
             network(error)
         })
     }
+}
+
+/// How long a remote may take to accept a connection, then to say something,
+/// in milliseconds.
+const TO_CONNECT: i32 = 10_000;
+const TO_ANSWER: i32 = if cfg!(test) { 500 } else { 30_000 };
+
+/// By itself libgit2 waits for ever: on a network that lets nothing through,
+/// a sync would keep its turn until the app is closed, and every change after
+/// it would wait.
+fn give_up_on_silence() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: each writes an integer of libgit2, read when a connection
+        // is made. Every connection of this process comes through here first,
+        // and `Once` makes the others wait until both are written.
+        unsafe {
+            // They cannot fail, says libgit2.
+            let _ = git2::opts::set_server_connect_timeout_in_milliseconds(TO_CONNECT);
+            let _ = git2::opts::set_server_timeout_in_milliseconds(TO_ANSWER);
+        }
+    });
 }
 
 /// The address of a remote, as it is written in the repository.
@@ -1142,6 +1165,8 @@ fn network(error: git2::Error) -> Error {
         "failed to resolve",
         "could not resolve",
         "timed out",
+        // The same, in the words of libssh2.
+        "timeout expired",
         "network is unreachable",
         "network is down",
         "no route to host",
@@ -1215,6 +1240,22 @@ mod tests {
         fs::remove_file(&lock).unwrap();
         repository.commit(&[&second], "Add second").unwrap();
         assert_eq!(repository.log(5, Some(Path::new("first.gpg"))).unwrap(), []);
+    }
+
+    #[test]
+    fn a_remote_that_says_nothing_is_not_waited_for() {
+        // Accepts the connection, then stays silent, as a captive network does.
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        for scheme in ["http", "ssh"] {
+            let url = format!("{scheme}://git@{}/store.git", silent.local_addr().unwrap());
+            let destination = folder.path().join(scheme);
+            let failure = Library::clone_from(&url, destination, Arc::default()).err();
+            assert!(
+                matches!(failure, Some(Error::Offline)),
+                "{scheme}: {failure:?}"
+            );
+        }
     }
 
     #[test]

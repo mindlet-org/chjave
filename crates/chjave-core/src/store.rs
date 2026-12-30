@@ -262,12 +262,17 @@ impl Store {
     /// One at a time until the key opens, so that a passphrase is asked once
     /// and not by eight windows, then side by side. Fails when the key stays
     /// locked: asked again for each entry, a person who said no would have to
-    /// say it a hundred times.
+    /// say it a hundred times. Fails too when GnuPG is stopped or missing: it
+    /// would be waited for as many times.
     pub fn read_all(&self, paths: &[&str]) -> Result<Vec<Result<Zeroizing<Vec<u8>>>>> {
         let mut read = Vec::with_capacity(paths.len());
         for path in paths {
             read.push(match self.read_bytes(path) {
-                Err(error @ Error::KeyLocked { .. }) => return Err(error),
+                Err(
+                    error @ (Error::KeyLocked { .. }
+                    | Error::KeyringBlocked { .. }
+                    | Error::GpgMissing),
+                ) => return Err(error),
                 result => result,
             });
             if read.last().is_some_and(Result::is_ok) {

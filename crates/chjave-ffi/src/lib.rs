@@ -263,6 +263,15 @@ pub struct SecretData {
     pub notes: String,
 }
 
+/// One entry among several decrypted together: what it holds, or why it could
+/// not be read.
+#[derive(uniffi::Record)]
+pub struct EntryRead {
+    pub path: String,
+    pub secret: Option<SecretData>,
+    pub failure: Option<VaultError>,
+}
+
 impl From<&Secret> for SecretData {
     fn from(secret: &Secret) -> Self {
         Self {
@@ -927,6 +936,29 @@ impl Vault {
         Ok(SecretData::from(&secret))
     }
 
+    /// Decrypts several entries, side by side once the key is open: a list of
+    /// codes comes in the time of a few. One that cannot be read says why, and
+    /// the others are there all the same. Fails when the key stays locked.
+    pub fn read_all(&self, paths: Vec<String>) -> Result<Vec<EntryRead>> {
+        let read = self.read_and_learn(&paths)?;
+        Ok(paths
+            .into_iter()
+            .zip(read)
+            .map(|(path, secret)| match secret {
+                Ok(secret) => EntryRead {
+                    path,
+                    secret: Some(SecretData::from(&secret)),
+                    failure: None,
+                },
+                Err(error) => EntryRead {
+                    path,
+                    secret: None,
+                    failure: Some(error.into()),
+                },
+            })
+            .collect())
+    }
+
     /// Notes that an entry was just used, so it comes first next time.
     pub fn mark_used(&self, path: String) {
         self.remember(|usage| usage.mark_used(&path, now()));
@@ -1255,6 +1287,28 @@ impl Vault {
 
     fn usage(&self) -> Usage {
         Usage::load(&self.usage_file)
+    }
+
+    /// Decrypts several entries, and notes what the lists need to know of
+    /// them, in one write.
+    fn read_and_learn(&self, paths: &[String]) -> Result<Vec<chjave_core::Result<Secret>>> {
+        let names: Vec<&str> = paths.iter().map(String::as_str).collect();
+        let read: Vec<_> = self
+            .store
+            .read_all(&names)?
+            .into_iter()
+            .map(|content| Ok(Secret::parse(&String::from_utf8_lossy(&content?))))
+            .collect();
+        if read.iter().any(chjave_core::Result::is_ok) {
+            self.remember(|usage| {
+                for (path, secret) in paths.iter().zip(&read) {
+                    if let Ok(secret) = secret {
+                        usage.learn(path, secret);
+                    }
+                }
+            });
+        }
+        Ok(read)
     }
 
     /// Changes the usage file. A write that fails costs the order of the

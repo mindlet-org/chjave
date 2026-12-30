@@ -190,8 +190,8 @@ impl Vault {
 
     /// Decrypts the entries never opened here, and those of `changed`, to
     /// note what lists and AutoFill need: their site, whether they have a
-    /// code. The keys must be open. Returns how many were learned; one that
-    /// this key does not open is left out.
+    /// code. Returns how many were learned; one that this key does not open is
+    /// left out. Fails when the keys are locked.
     pub fn learn(&self, changed: Vec<String>) -> Result<u32> {
         let usage = self.usage();
         let wanted: Vec<String> = self
@@ -210,19 +210,8 @@ impl Vault {
         // A few at a time: little is open in memory at once, and the usage
         // file is not written for each entry.
         for paths in wanted.chunks(16) {
-            let secrets: Vec<_> = paths
-                .iter()
-                .filter_map(|path| Some((path, self.store.read(path).ok()?)))
-                .collect();
-            if secrets.is_empty() {
-                continue;
-            }
-            count += secrets.len() as u32;
-            self.remember(|usage| {
-                for (path, secret) in &secrets {
-                    usage.learn(path, secret);
-                }
-            });
+            let read = self.read_and_learn(paths)?;
+            count += read.iter().filter(|secret| secret.is_ok()).count() as u32;
         }
         Ok(count)
     }
