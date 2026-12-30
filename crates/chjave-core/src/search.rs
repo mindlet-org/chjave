@@ -191,6 +191,8 @@ const MOST_PIECES: usize = 4;
 /// A word of the query, in lower case, without accents.
 struct Word {
     text: Vec<char>,
+    /// Without its separators: "indigo-legit" is also found in
+    /// "indigo/legit".
     letters: Letters,
 }
 
@@ -201,8 +203,13 @@ impl Word {
             .filter(|c| !is_accent_alone(*c))
             .map(plain)
             .collect();
+        let letters: Vec<char> = text
+            .iter()
+            .copied()
+            .filter(|character| !is_separator(*character))
+            .collect();
         Self {
-            letters: Letters::of(&text),
+            letters: Letters::of(&letters),
             text,
         }
     }
@@ -221,7 +228,13 @@ impl Letters {
     }
 
     fn holds(self, other: Self) -> bool {
-        other.0 & !self.0 == 0
+        self.lacks(other) == 0
+    }
+
+    /// How many characters of `other` are not here, at least. A slip of the
+    /// finger explains one of them, no more.
+    fn lacks(self, other: Self) -> usize {
+        (other.0 & !self.0).count_ones() as usize
     }
 }
 
@@ -236,6 +249,7 @@ fn is_accent_alone(character: char) -> bool {
 struct Part {
     start: usize,
     end: usize,
+    letters: Letters,
 }
 
 /// The path of an entry, ready to be searched.
@@ -266,26 +280,25 @@ impl Path {
             .filter(|character| !is_accent_alone(*character))
             .map(plain)
             .collect();
+        let part = |start, end| Part {
+            start,
+            end,
+            letters: Letters::of(&text[start..end]),
+        };
         let mut words = Vec::new();
         let mut start = None;
         for (index, &character) in text.iter().enumerate() {
             match (is_separator(character), start) {
                 (false, None) => start = Some(index),
                 (true, Some(first)) => {
-                    words.push(Part {
-                        start: first,
-                        end: index,
-                    });
+                    words.push(part(first, index));
                     start = None;
                 }
                 _ => {}
             }
         }
         if let Some(first) = start {
-            words.push(Part {
-                start: first,
-                end: text.len(),
-            });
+            words.push(part(first, text.len()));
         }
         let mut depth = 0;
         let mut depths = vec![0; text.len()];
@@ -325,7 +338,10 @@ impl Path {
 /// each in a way at least as good as `least`.
 fn match_path(path: &Path, words: &[Word], least: Kind) -> Option<(i32, Vec<usize>)> {
     // A letter that is nowhere in the path: only a slip explains it.
-    let may_match = |word: &Word| least == Kind::Roughly || path.letters.holds(word.letters);
+    let may_match = |word: &Word| match least {
+        Kind::Roughly => path.letters.lacks(word.letters) <= most_slips(&word.text),
+        _ => path.letters.holds(word.letters),
+    };
     if !words.iter().all(may_match) {
         return None;
     }
@@ -365,11 +381,14 @@ fn find_word(path: &Path, word: &[char], taken: &[bool], least: Kind) -> Option<
     if least == Kind::AsTyped {
         return None;
     }
-    let found = glued(path, word, taken);
+    let letters = Letters::of(word);
+    let has_every_letter = path.letters.holds(letters);
+    let found = has_every_letter.then(|| glued(path, word, taken)).flatten();
     if found.is_some() || least == Kind::Glued {
         return found;
     }
-    [with_slips(path, word), with_gaps(path, word)]
+    let with_gaps = has_every_letter.then(|| with_gaps(path, word)).flatten();
+    [with_slips(path, word, letters), with_gaps]
         .into_iter()
         .flatten()
         .max_by_key(|found| found.score)
@@ -488,14 +507,16 @@ fn glued(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
 
 /// "lettremint" for "lettermint": a word of the path starts almost like
 /// `word`. One slip from four letters on, two from eight.
-fn with_slips(path: &Path, word: &[char]) -> Option<Found> {
-    let allowed = match word.len() {
-        0..=3 => return None,
-        4..=7 => 1,
-        _ => 2,
-    };
+fn with_slips(path: &Path, word: &[char], letters: Letters) -> Option<Found> {
+    let allowed = slips_in(word);
+    if allowed == 0 {
+        return None;
+    }
     let mut best: Option<Found> = None;
     for target in &path.words {
+        if target.letters.lacks(letters) > allowed {
+            continue;
+        }
         let text = &path.text[target.start..target.end];
         let Some((length, slips)) = closest_start(text, word) else {
             continue;
@@ -512,6 +533,22 @@ fn with_slips(path: &Path, word: &[char]) -> Option<Found> {
         }
     }
     best
+}
+
+/// How many slips a word of the query may hold.
+fn slips_in(word: &[char]) -> usize {
+    match word.len() {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// The same for what was typed without a space: "indigo/letter" is two words.
+fn most_slips(word: &[char]) -> usize {
+    word.split(|&character| is_separator(character))
+        .map(slips_in)
+        .sum()
 }
 
 /// The start of `text` closest to `word`: its length, and how many slips
@@ -698,6 +735,14 @@ mod tests {
     fn a_word_does_not_take_the_letters_of_another() {
         // "in" is also inside "lettermint": the client comes first.
         assert_eq!(found(CLIENTS, "letter in")[0], CLIENTS[0]);
+    }
+
+    #[test]
+    fn a_separator_stands_for_any_other() {
+        let entries = entries(&["indigo/legit", "indigo-legit", "indigo/other"]);
+        for query in ["indigo-legit", "indigo/legit", "indigo-legti"] {
+            assert_eq!(search(&entries, query).len(), 2, "{query}");
+        }
     }
 
     #[test]
