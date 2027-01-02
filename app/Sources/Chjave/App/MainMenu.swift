@@ -161,6 +161,10 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         edit.addItem(item(.menuBarCopyPassword, .copyPassword, key: "\r", []))
         edit.addItem(item(.menuBarCopyUsername, .copyUsername, key: "u"))
         edit.addItem(item(.menuBarCopyCode, .copyCode, key: "\r"))
+        edit.addItem(item(.menuBarUseRecovery, .useRecovery, key: "u", [.command, .shift]))
+        // `⌘⇧R` restores a version in the history, and shows the codes
+        // everywhere else.
+        edit.addItem(item(.menuBarRevealRecovery, .revealRecovery, key: "r", [.command, .shift]))
         edit.addItem(item(.menuBarCopyExport, .copyExport, key: "e", [.command, .shift]))
         edit.addItem(item(.menuBarCopyReference, .copyReference, key: "c", [.command, .shift]))
         edit.addItem(item(.menuBarOpenAddress, .openAddress, key: "o"))
@@ -270,6 +274,9 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         }
         if command == .reveal {
             item.title = String(localized: manager.isRevealed ? .menuBarHidePassword : .menuBarReveal)
+        }
+        if command == .revealRecovery {
+            item.title = String(localized: manager.isRecoveryRevealed ? .menuBarHideRecovery : .menuBarRevealRecovery)
         }
         if command == .favorite {
             item.title = String(localized: manager.isFavorite ? .favoritesRemove : .favoritesAdd)

@@ -31,6 +31,7 @@ final class PhoneTests: XCTestCase {
         readEntry()
         try makeEntry()
         changeEntry()
+        useRecoveryCode()
         try receiveCode()
         showFolders()
         lockAndOpen()
@@ -231,6 +232,28 @@ final class PhoneTests: XCTestCase {
         touch(history)
         XCTAssert(element("v2", "V2").waitForExistence(timeout: 20), "The history does not have two versions.")
         back()
+        back()
+    }
+
+    /// The codes of a site are typed as it numbers them. One is copied, and is
+    /// crossed out with the same touch; the box puts it back.
+    @MainActor
+    private func useRecoveryCode() {
+        touch(row("essai-iphone"))
+        touch(button("Edit", "Modifier"))
+        let codes = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Paste them all, as the site shows them", "Colle-les tous, comme le site les montre"])).firstMatch
+        touch(codes)
+        codes.typeText("1. 1111-aaaa\n2. 2222-bbbb")
+        find(element("2 CODES FOUND", "2 CODES TROUVÉS"), "The codes are not recognized.")
+        picture("8-codes")
+        save()
+        find(element("2 of 2 left", "Encore 2 sur 2"), "The codes were not kept.")
+        touch(button("Copy this code and cross it out", "Copier ce code et le rayer"))
+        find(element("1 of 2 left", "Encore 1 sur 2"), "The code used is not crossed out.")
+        touch(button("Reveal the recovery codes", "Afficher les codes de secours"))
+        picture("9-recovery")
+        touch(button("Put code 1 back", "Remettre le code 1"))
+        find(element("2 of 2 left", "Encore 2 sur 2"), "The code was not put back.")
         back()
     }
 

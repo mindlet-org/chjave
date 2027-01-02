@@ -32,6 +32,18 @@ struct ConflictDraftTests {
         #expect(draft.settlements[0].secret?.password == "b")
     }
 
+    @Test func aCodeUsedOnEitherSideIsUsed() {
+        let mine = SecretData.with(password: "a", recovery: [.code("1111", used: "2027-01-02"), .code("2222")])
+        let theirs = SecretData.with(password: "b", recovery: [.code("1111"), .code("2222", used: "2027-01-03")])
+        let both = [RecoveryCode.code("1111", used: "2027-01-02"), .code("2222", used: "2027-01-03")]
+        var draft = ConflictDraft([item(mine, theirs)])
+        // The same codes: nobody is asked.
+        #expect(draft.lines.map(\.field) == [.password])
+        #expect(draft.settlements[0].secret?.recovery == both)
+        draft.choose(.mine, for: draft.lines[0])
+        #expect(draft.settlements[0].secret?.recovery == both)
+    }
+
     @Test func aDeletedEntryIsKeptUntilSomeoneSaysOtherwise() {
         let line = ConflictDraft.Line(path: "site", field: nil)
         var draft = ConflictDraft([item(nil, .with(password: "b"))])

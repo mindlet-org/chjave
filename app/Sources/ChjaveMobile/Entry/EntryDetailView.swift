@@ -3,7 +3,7 @@ import ChjaveKit
 import SwiftUI
 
 /// Everything an account holds, on one screen: password, username, address,
-/// 2FA code, notes. Each line copies with one touch; the two most frequent
+/// 2FA code, recovery codes, notes. Each line copies with one touch; the two most frequent
 /// copies sit under the thumb.
 struct EntryDetailView: View {
     @Environment(PhoneVault.self) private var vault
@@ -14,6 +14,8 @@ struct EntryDetailView: View {
     @State private var secret: SecretData?
     @State private var failure: String?
     @State private var reveal = Reveal()
+    /// Apart from the password: looking for a code does not show it.
+    @State private var recoveryReveal = Reveal()
     @State private var isEditing = false
     /// Wide enough for its two words, at any size of text.
     @ScaledMetric private var codeWidth = 130.0
@@ -80,7 +82,10 @@ struct EntryDetailView: View {
             guard let news, news.mayConcern(path) || vault.entry(at: path) == nil else { return }
             Task { await load() }
         }
-        .whenLeft(reveal.hide)
+        .whenLeft {
+            reveal.hide()
+            recoveryReveal.hide()
+        }
     }
 
     private func load() async {
@@ -109,11 +114,14 @@ struct EntryDetailView: View {
                         .font(.mono(17, weight: .regular, relativeTo: .body))
                         .foregroundStyle(.ink)
                 } trailing: {
-                    IconButton(icon: reveal.isOn ? .Icons.eyeoff : .Icons.eye, label: reveal.isOn ? "Hide the password" : "Reveal the password") {
-                        reveal.toggle(for: Preferences.revealLifetime)
-                    }
-                    IconButton(icon: .Icons.copy, label: "Copy the password") {
-                        vault.copy(secret.password, as: .password, of: path)
+                    // An entry may hold recovery codes and no password.
+                    if !secret.password.isEmpty {
+                        IconButton(icon: reveal.isOn ? .Icons.eyeoff : .Icons.eye, label: reveal.isOn ? "Hide the password" : "Reveal the password") {
+                            reveal.toggle(for: Preferences.revealLifetime)
+                        }
+                        IconButton(icon: .Icons.copy, label: "Copy the password") {
+                            vault.copy(secret.password, as: .password, of: path)
+                        }
                     }
                 }
                 if let username = secret.username?.nonBlank {
@@ -151,6 +159,9 @@ struct EntryDetailView: View {
                 if let uri = secret.otpUri?.nonBlank {
                     OtpField(uri: uri, path: path)
                 }
+                if !secret.recovery.isEmpty {
+                    RecoveryList(path: path, secret: $secret, reveal: recoveryReveal)
+                }
                 if !secret.notes.isEmpty {
                     FieldRow(label: "Notes") {
                         Text(verbatim: secret.notes)
@@ -158,7 +169,7 @@ struct EntryDetailView: View {
                             .foregroundStyle(.ink)
                     } trailing: {
                         // Copied by hand, they would leave for the Mac and
-                        // stay: they often hold recovery codes.
+                        // stay: they often hold secrets.
                         IconButton(icon: .Icons.copy, label: "Copy the notes") {
                             vault.copy(secret.notes, as: .notes, of: path)
                         }
@@ -196,6 +207,7 @@ struct EntryDetailView: View {
                 vault.copy(secret.password, as: .password, of: path)
             }
             .buttonStyle(.chjave)
+            .disabled(secret.password.isEmpty)
             if OtpCode.from(secret.otpUri) != nil {
                 Button("2FA code") {
                     if let code = OtpCode.from(secret.otpUri) {

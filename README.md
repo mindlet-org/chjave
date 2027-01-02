@@ -60,7 +60,8 @@ Already using `pass`? Open Chjave: your store is there, and `pass` keeps working
 - **2FA** from a QR code you paste, drop or capture
 - **History** of every entry, with what changed and a way back
 - **Health**: weak, reused or old passwords, each with the button that settles it
-- **Files** kept with an entry: contracts, keys, recovery codes
+- **Recovery codes** pasted as the site gives them, crossed out once used
+- **Files** kept with an entry: contracts, keys, scans
 - **Import** from Apple Passwords, Bitwarden, 1Password, Chrome and Firefox
 - **Touch ID**, light and dark, English and French
 

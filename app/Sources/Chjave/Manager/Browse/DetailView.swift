@@ -86,6 +86,7 @@ struct DetailView: View {
                 OtpBlock(address: address) { model.copyCode() }
                 Rule()
             }
+            recovery(secret)
             FieldRow(label: .detailNotes) {
                 let notes = secret.notes.nonBlank
                 Text(verbatim: notes ?? String(localized: .detailNoneNotes))
@@ -103,6 +104,26 @@ struct DetailView: View {
         .padding(.leading, 28)
         .padding(.trailing, 24)
         .padding(.top, 4)
+    }
+
+    /// An account with two-factor codes should have some: the line is there
+    /// to add them.
+    @ViewBuilder
+    private func recovery(_ secret: SecretData) -> some View {
+        if !secret.recovery.isEmpty {
+            RecoveryBlock(model: model, codes: secret.recovery)
+            Rule()
+        } else if secret.otpUri?.nonBlank != nil {
+            FieldRow(label: .detailRecovery) {
+                Text(.recoveryNone)
+                    .font(Theme.sans(13))
+                    .foregroundStyle(Color.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            } actions: {
+                RowAction(label: .filesAdd, key: "⌘E", icon: .Icons.plus) { model.beginEdit(addingRecovery: true) }
+            }
+            Rule()
+        }
     }
 
     /// A secret for developers: its variable, its expiry, the line that
@@ -194,7 +215,9 @@ struct DetailView: View {
                 }
             }
         } value: {
-            if detail.reveal.isOn {
+            if secret.password.isEmpty {
+                value(nil, none: .detailNonePassword)
+            } else if detail.reveal.isOn {
                 Text(verbatim: secret.password)
                     .font(Theme.mono(15))
                     .foregroundStyle(Color.ink)
@@ -211,12 +234,14 @@ struct DetailView: View {
                     .accessibilityLabel(Text(.detailPassword))
             }
         } actions: {
-            HStack(spacing: 18) {
-                RowAction(
-                    label: detail.reveal.isOn ? .detailHide : .detailReveal, key: "⌘R",
-                    icon: detail.reveal.isOn ? .Icons.eyeoff : .Icons.eye
-                ) { detail.toggleReveal() }
-                RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyPassword() }
+            if !secret.password.isEmpty {
+                HStack(spacing: 18) {
+                    RowAction(
+                        label: detail.reveal.isOn ? .detailHide : .detailReveal, key: "⌘R",
+                        icon: detail.reveal.isOn ? .Icons.eyeoff : .Icons.eye
+                    ) { detail.toggleReveal() }
+                    RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyPassword() }
+                }
             }
         }
     }

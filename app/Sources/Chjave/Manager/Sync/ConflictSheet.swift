@@ -87,14 +87,14 @@ private struct ItemChoice: View {
                     .foregroundStyle(Color.ink)
             }
             HStack(spacing: 12) {
-                Color.clear.frame(width: 104, height: 1)
+                Color.clear.frame(width: 124, height: 1)
                 side(.mine)
                 side(.theirs)
             }
             ForEach(item.lines, id: \.self) { line in
                 HStack(alignment: .center, spacing: 12) {
                     SystemLabel(label(line.field), color: conflict.focus == line ? .ink : .secondaryInk)
-                        .frame(width: 104, alignment: .leading)
+                        .frame(width: 124, alignment: .leading)
                     ChoiceCell(conflict: conflict, item: item, line: line, side: .mine)
                     ChoiceCell(conflict: conflict, item: item, line: line, side: .theirs)
                 }
@@ -104,7 +104,7 @@ private struct ItemChoice: View {
                 ForEach(item.sames, id: \.self) { field in
                     HStack(spacing: 12) {
                         SystemLabel(label(field))
-                            .frame(width: 104, alignment: .leading)
+                            .frame(width: 124, alignment: .leading)
                         Text(verbatim: same(field))
                             .font(Theme.sans(13.5))
                             .foregroundStyle(Color.ink)
@@ -147,6 +147,7 @@ private struct ItemChoice: View {
         return switch field {
         case .password: String(repeating: "•", count: 14)
         case .otp: Formats.otpName(value)
+        case .recovery: String(localized: .recoveryCount(count: mine.recovery.count))
         default: value.replacingOccurrences(of: "\n", with: " ")
         }
     }
@@ -225,6 +226,8 @@ private struct ChoiceCell: View {
                 plain(String(localized: .conflictNone), quiet: true)
             } else if line.field == .otp {
                 plain(Formats.otpName(text), quiet: false)
+            } else if line.field == .recovery {
+                plain(String(localized: .recoveryLeft(left: secret.recoveryLeft, total: secret.recovery.count)), quiet: false)
             } else {
                 plain(text, quiet: false)
             }

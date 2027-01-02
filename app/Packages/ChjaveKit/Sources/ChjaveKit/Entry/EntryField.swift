@@ -3,7 +3,7 @@ import ChjaveCore
 /// A field of an entry, by the name the core gives it in the history. In the
 /// order the forms show them.
 public enum EntryField: String, CaseIterable, Identifiable, Sendable {
-    case password, username, url, otp, env, expires, notes
+    case password, username, url, otp, recovery, env, expires, notes
 
     public var id: Self { self }
 
@@ -14,22 +14,26 @@ public enum EntryField: String, CaseIterable, Identifiable, Sendable {
         case .username: secret.username ?? ""
         case .url: secret.url ?? ""
         case .otp: secret.otpUri ?? ""
+        case .recovery: secret.recovery.map(\.code).joined(separator: "\n")
         case .env: secret.env ?? ""
         case .expires: secret.expires ?? ""
         case .notes: secret.notes
         }
     }
 
-    /// The value to compare: a trailing new line is not a difference.
+    /// The value to compare: a trailing new line is not a difference. Nor is
+    /// a recovery code used since: it is the same code.
     public func value(in secret: SecretData) -> String { text(in: secret).nonBlank ?? "" }
 
-    /// Takes this field of `source` into `target`.
+    /// Takes this field of `source` into `target`. A recovery code `target`
+    /// says was used stays so.
     public func copy(from source: SecretData, to target: inout SecretData) {
         switch self {
         case .password: target.password = source.password
         case .username: target.username = source.username
         case .url: target.url = source.url
         case .otp: target.otpUri = source.otpUri
+        case .recovery: target.recovery = keepUsedCodes(codes: source.recovery, others: target.recovery)
         case .env: target.env = source.env
         case .expires: target.expires = source.expires
         case .notes: target.notes = source.notes

@@ -105,7 +105,9 @@ final class PanelController {
                 case .username:
                     guard let username = secret.username?.nonBlank else { return show(Self.noUsername) }
                     services.clipboard.copyPlain(username, kind: .username, entryPath: entry.path)
-                case .password, .export, .reference, .commit:
+                case .password, .recovery, .export, .reference, .commit:
+                    // An entry may hold recovery codes and no password.
+                    guard !secret.password.isEmpty else { return show(Self.noPassword) }
                     services.clipboard.copySecret(
                         secret.password, kind: .password, entryPath: entry.path,
                         lifetime: services.settings.clipboardLifetime)
@@ -121,6 +123,9 @@ final class PanelController {
 
     private static let noUsername = Failure(
         label: .errorLabelEntry, title: .errorNoUsernameTitle, detail: .errorNoUsernameDetail)
+
+    private static let noPassword = Failure(
+        label: .errorLabelEntry, title: .errorNoPasswordTitle, detail: .errorNoPasswordDetail)
 
     /// Says why nothing was copied, in the panel, which GnuPG may have hidden.
     private func show(_ failure: Failure) {

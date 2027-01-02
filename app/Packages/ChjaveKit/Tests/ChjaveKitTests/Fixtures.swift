@@ -16,10 +16,17 @@ extension Entry {
 
 extension SecretData {
     static func with(
-        password: String = "", username: String? = nil, url: String? = nil, notes: String = ""
+        password: String = "", username: String? = nil, url: String? = nil,
+        recovery: [RecoveryCode] = [], notes: String = ""
     ) -> SecretData {
-        SecretData(password: password, username: username, url: url, otpUri: nil, env: nil, expires: nil, notes: notes)
+        SecretData(
+            password: password, username: username, url: url, otpUri: nil, env: nil, expires: nil, recovery: recovery,
+            notes: notes)
     }
+}
+
+extension RecoveryCode {
+    static func code(_ code: String, used: String? = nil) -> RecoveryCode { RecoveryCode(code: code, used: used) }
 }
 
 extension Commit {

@@ -92,6 +92,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     var section: ManagerModel.Section { model.section }
     /// True while the password of the selected entry shows in clear.
     var isRevealed: Bool { model.history?.reveal.isOn ?? model.detail.reveal.isOn }
+    /// The same for its recovery codes.
+    var isRecoveryRevealed: Bool { model.detail.recoveryReveal.isOn }
     /// Whether the selected entry is a favorite: the menu then takes it off.
     var isFavorite: Bool { model.selectedEntry?.isFavorite == true }
 
@@ -201,6 +203,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "env": new.draft.env = value
                 case "expires": new.draft.expires = value
                 case "otp": new.draft.otp = value
+                case "recovery": new.draft.newRecovery = value
                 case "kind": new.kind = value == "dev" ? .dev : .account
                 default: break
                 }
@@ -221,6 +224,10 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 }
             }
             DebugDriver.commands["form-otp"] = { model.form?.draft.otp = $0 }
+            // What a site gives, pasted into the entry being edited; "-" removes the codes it has.
+            DebugDriver.commands["form-recovery"] = { text in
+                if text == "-" { model.form?.draft.recovery = [] } else { model.form?.draft.newRecovery = text }
+            }
             // Whether a code is set up, and its issuer: never the secret.
             DebugDriver.facts["otp"] = {
                 func facts(_ address: String?, _ problem: LocalizedStringResource?) -> [String: Any] {

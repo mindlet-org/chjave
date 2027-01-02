@@ -16,6 +16,7 @@ cargo install --git https://github.com/mindlet-org/chjave chjave-cli
 chjave                                 # search, then ↵ copies the password
 chjave show home/bank                  # an entry, password masked
 chjave otp home/bank -c                # copy its 2FA code
+chjave recovery use home/bank -c       # copy a recovery code, and cross it out
 chjave add                             # create an entry, step by step
 chjave gen --length 32 --no-symbols    # a password, stored nowhere
 chjave sync                            # send and receive the changes
@@ -23,7 +24,7 @@ chjave sync                            # send and receive the changes
 
 | | |
 | --- | --- |
-| **Read** | `show`, `otp`, `ls` |
+| **Read** | `show`, `otp`, `recovery`, `ls` |
 | **Write** | `add`, `gen`, `edit`, `mv`, `rm` |
 | **History** | `log`, `restore` |
 | **Files** | `file ls`, `file add`, `file get`, `file rm` |
@@ -34,6 +35,27 @@ chjave sync                            # send and receive the changes
 
 `chjave <command> --help` gives examples for each. `chjave doctor` checks what Chjave depends
 on, and says how to repair it.
+
+## Recovery codes
+
+A site gives them for the day the phone that makes the 2FA codes is lost. Give them as they
+come, the numbers and the sentences around them included:
+
+```bash
+chjave recovery add home/bank                 # paste them, then ↵ twice
+chjave recovery add home/bank < codes.txt     # or the file the site gives
+chjave recovery ls home/bank                  # those left, and those used
+chjave recovery use home/bank                 # the next one, crossed out
+chjave recovery undo home/bank 3              # the third was not used after all
+chjave recovery add home/bank --replace       # a new set: the old one no longer works
+```
+
+In the entry, each one is a line that `pass` shows as it is:
+
+```
+recovery code: 1234-5678
+recovery code used 2027-01-02: 8765-4321
+```
 
 ## In a script
 

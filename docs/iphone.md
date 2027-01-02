@@ -12,6 +12,7 @@ simulator, and used on an iPhone 15 Pro.
 | **Entries** | Search by letters, most used first; folders and shared spaces. Copy, reveal, open the site, see the 2FA code. |
 | **Changes** | Create, edit, rename and delete, with the password generator. Offline too: a change is sent when the network is back. |
 | **2FA codes** | Scan the QR code with the camera, read it from a picture, or paste the secret key. A setup link on a site can open Chjave too. |
+| **Recovery codes** | Paste them all in the entry, as the site shows them. The button of a code copies it and crosses it out; the box before it puts it back. |
 | **History** | Every version of an entry, and a way back. |
 | **Conflicts** | When two devices changed the same entry, choose field by field. |
 | **Spaces** | Join a shared folder, check the key of someone who asks to read it. |

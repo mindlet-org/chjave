@@ -25,13 +25,17 @@ claude mcp add --scope user chjave -- chjave mcp
 
 The assistant can then list and find entries, read an entry's username, address,
 variable and expiry, create an entry, change its fields, add lines to its notes, give it a
-new password, rename, move or delete it, copy a password, a 2FA code or a username to the
-clipboard, list the dev secrets and their expiry, see the state of the sync and sync.
+new password, keep the recovery codes of its site, rename, move or delete it, copy a password,
+a 2FA code, a username or the next recovery code to the clipboard, list the dev secrets and
+their expiry, see the state of the sync and sync.
 Every change is committed and sent, as in the window.
 
 **A secret never goes to the assistant.** Passwords and 2FA secrets are decrypted on the
 Mac and used there: the assistant copies them to the clipboard (concealed, cleared after
 45 seconds) and never reads them. A new password is generated on the Mac and only its
-length is told. Notes are given only when asked for by name, since people keep recovery
-codes in them. Decrypting goes through `gpg-agent`: when the key is locked, its own dialog
-asks for the passphrase.
+length is told. Recovery codes are counted, and the one that is copied is crossed out. Notes
+are given only when asked for by name, since people keep secrets in them. Decrypting goes
+through `gpg-agent`: when the key is locked, its own dialog asks for the passphrase.
+
+What you paste in the conversation yourself, the assistant has read. Add the recovery codes of
+a site from the app or with `chjave recovery add` instead: they then stay on your Mac.

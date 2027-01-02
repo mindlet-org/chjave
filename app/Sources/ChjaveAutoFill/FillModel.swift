@@ -195,6 +195,8 @@ final class FillModel {
             if insists { await AutoFill.publish(from: vault) }
             switch need {
             case .password:
+                // An entry may hold recovery codes and no password.
+                guard !secret.password.isEmpty else { throw NothingToCopy.field }
                 answer(.password(user: secret.username ?? "", password: secret.password))
             case .code:
                 answer(.code(try secret.oneTimeCode().code))

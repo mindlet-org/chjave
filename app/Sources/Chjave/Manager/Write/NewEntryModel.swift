@@ -45,13 +45,13 @@ final class NewEntryModel: EntryForm {
     /// The fields of the sheet, in the order `⇥` walks them: the order of
     /// the form of an entry being edited.
     enum Input: CaseIterable, Hashable {
-        case describe, path, env, expires, username, url, password, otp, notes
+        case describe, path, env, expires, username, url, password, otp, recovery, notes
     }
 
     /// The fields the sheet shows: the description only with an assistant,
     /// and the fields of the kind of entry.
     var inputs: [Input] {
-        let hidden: Set<Input> = kind == .dev ? [.username, .url, .otp] : [.env, .expires]
+        let hidden: Set<Input> = kind == .dev ? [.username, .url, .otp, .recovery] : [.env, .expires]
         return Input.allCases.filter { !hidden.contains($0) && ($0 != .describe || canDescribe) }
     }
 
@@ -178,7 +178,8 @@ final class NewEntryModel: EntryForm {
 
     var canCreate: Bool {
         let fieldsAreValid = kind == .dev ? !draft.envIsInvalid && !draft.expiresIsInvalid : !otpIsInvalid
-        return !FolderTree.name(of: trimmedPath).isEmpty && !password.text.isEmpty && fieldsAreValid
+        let isFilled = kind == .dev ? !password.text.isEmpty : isFilled
+        return !FolderTree.name(of: trimmedPath).isEmpty && isFilled && fieldsAreValid
     }
 
     /// Only the fields of the kind chosen.
@@ -192,6 +193,7 @@ final class NewEntryModel: EntryForm {
             draft.username = ""
             draft.url = ""
             draft.otp = ""
+            draft.newRecovery = ""
             draft.env = variable
         }
         return secret(of: draft)

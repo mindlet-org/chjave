@@ -10,7 +10,7 @@ struct EditView: View {
     @FocusState private var focus: Input?
 
     private enum Input: Hashable {
-        case path, env, expires, username, url, password, otp, notes
+        case path, env, expires, username, url, password, otp, recovery, notes
     }
 
     var body: some View {
@@ -45,6 +45,10 @@ struct EditView: View {
                         }
                         password.id(Input.password)
                         otp.id(Input.otp)
+                        if !form.isDevSecret || form.draft.hasRecovery {
+                            RecoveryField(label: .detailRecovery, draft: $form.draft, id: Input.recovery, focus: $focus)
+                                .id(Input.recovery)
+                        }
                         TextArea(label: .detailNotes, text: $form.draft.notes, lines: 3, id: Input.notes, focus: $focus)
                             .id(Input.notes)
                         if let failure = form.saving.failure { Banner(failure) }
@@ -62,7 +66,7 @@ struct EditView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear { focus = .password }
+        .onAppear { focus = form.addsRecovery ? .recovery : .password }
         // Showing or masking swaps the field: put the keyboard back in it, and
         // leave it to another field that had it. The new one only exists after
         // this update: wait for it.
@@ -74,7 +78,7 @@ struct EditView: View {
     private var password: some View {
         PasswordInput(
             label: form.isDevSecret ? .detailValue : .detailPassword, draft: form.password,
-            settings: model.services.generator, error: form.password.text.isEmpty ? .editPasswordEmpty : nil,
+            settings: model.services.generator, error: form.isFilled ? nil : .editPasswordEmpty,
             showsStrength: !form.isDevSecret, isChanged: form.passwordChanged, id: Input.password, focus: $focus)
     }
 

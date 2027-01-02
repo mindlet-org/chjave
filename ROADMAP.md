@@ -41,6 +41,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] The island, next: a click on it clears the clipboard now; sync and lock can
       speak there too
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
+- [x] Recovery codes: pasted as the site gives them, kept one by one, crossed out once used
+- [ ] Health says when few recovery codes are left
 - [x] A choice of colours in the settings (General › Colour): violet, blue, green,
       graphite. Every colour is a role written once in `design/kit.py`; an accent is one
       more set of its three roles, exported to `Assets.xcassets/Accents`, read live
@@ -103,6 +105,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Completion in bash and fish
 - [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
 - [x] `file`: the files kept with an entry
+- [x] `recovery`: the recovery codes of an entry, each given once
 - [ ] `file`, next: rename a file, bring back a deleted one
 - [x] Spaces from the terminal: share, join, invite, accept, leave
 - [x] `chjave doctor` and the MCP server look at every space
@@ -181,6 +184,7 @@ does itself; on the Mac the binaries stay, behind the same interface.
       progress, kept for a first clone of a large store
 - [x] Conflicts chosen field by field, the sync journal
 - [x] History of an entry and restore, as `⌘Y` on the Mac
+- [x] Recovery codes: pasted whole, copied and crossed out in one touch
 - [x] Add a 2FA code: scan the QR code with the camera, read it from a screenshot or a
       photo, or paste the secret key
 

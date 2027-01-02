@@ -27,8 +27,12 @@ What Chjave does with your secrets, what it never does, and what others can see.
   store, it is sent the name of every entry and which folders are shared, as the sheet
   says before asking; each move it proposes waits for your `↵`.
 - **`chjave mcp` gives no secret to an assistant.** It uses passwords and 2FA codes on the
-  Mac (the clipboard) and never writes them in a reply. Notes are given only when asked
-  for. Entry names, usernames, addresses and variable names are told.
+  Mac (the clipboard) and never writes them in a reply. Recovery codes are counted, and
+  copied one at a time. Notes are given only when asked for. Entry names, usernames,
+  addresses and variable names are told.
+- **Recovery codes are masked like the password.** They open an account as it does, and sit in
+  the same encrypted file: who can read the entry can use them. The history shows that they
+  changed, never the codes.
 - **Dev secrets stay in memory.** `chjave run` hands the values to the program it starts and
   writes nothing, except the `?file` values: private files, removed when the program ends.
   The variable names and expiry dates are remembered in Chjave's usage file, never the

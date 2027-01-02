@@ -204,6 +204,8 @@ final class PhoneVault: VaultModel {
             case .username: secret.username ?? ""
             case .address: secret.url ?? ""
             case .code: try secret.oneTimeCode().code
+            // Only where it is crossed out as well: on the entry itself.
+            case .recovery: ""
             case .notes: secret.notes
             }
         guard !value.isEmpty else { throw kind == .username ? NothingToCopy.username : .field }

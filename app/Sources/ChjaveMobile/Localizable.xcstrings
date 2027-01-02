@@ -1759,16 +1759,6 @@
         }
       }
     },
-    "Recovery codes, answers…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codes de secours, réponses…"
-          }
-        }
-      }
-    },
     "Remote" : {
       "localizations" : {
         "fr" : {
@@ -3640,6 +3630,246 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://chjave.app/fr/privacy"
+          }
+        }
+      }
+    },
+    "Security questions, answers…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions de sécurité, réponses…"
+          }
+        }
+      }
+    },
+    "Recovery codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes de secours"
+          }
+        }
+      }
+    },
+    "Recovery code copied and crossed out" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code de secours copié et rayé"
+          }
+        }
+      }
+    },
+    "All used: ask the site for a new set." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous utilisés : demande une nouvelle série au site."
+          }
+        }
+      }
+    },
+    "%lld of %lld left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encore %1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "Hide the recovery codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les codes de secours"
+          }
+        }
+      }
+    },
+    "Reveal the recovery codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les codes de secours"
+          }
+        }
+      }
+    },
+    "Put code %lld back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remettre le code %lld"
+          }
+        }
+      }
+    },
+    "Cross out code %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rayer le code %lld"
+          }
+        }
+      }
+    },
+    "Copy this code and cross it out" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier ce code et le rayer"
+          }
+        }
+      }
+    },
+    "Code %lld, hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code %lld, masqué"
+          }
+        }
+      }
+    },
+    "A site gives these codes to get back in the day the phone that makes the 2FA codes is lost. Each one works once: Chjave crosses out those you use." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un site donne ces codes pour rentrer le jour où le téléphone qui fait les codes 2FA est perdu. Chacun ne marche qu’une fois : Chjave raye ceux que tu utilises."
+          }
+        }
+      }
+    },
+    "Remove all the recovery codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer tous les codes de secours"
+          }
+        }
+      }
+    },
+    "Paste them all, as the site shows them" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colle-les tous, comme le site les montre"
+          }
+        }
+      }
+    },
+    "If the site made a new set, the old codes no longer work: remove them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si le site a fait une nouvelle série, les anciens codes ne marchent plus : retire-les."
+          }
+        }
+      }
+    },
+    "No new code here" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun nouveau code ici"
+          }
+        }
+      }
+    },
+    "%lld codes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld code"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld codes"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld code"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld codes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld codes found" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld code found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld codes found"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld code trouvé"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld codes trouvés"
+                }
+              }
+            }
           }
         }
       }

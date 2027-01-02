@@ -38,6 +38,9 @@ class EntryForm {
 
     var otpIsInvalid: Bool { draft.otpIsInvalid(for: trimmedPath) }
 
+    /// A password, or recovery codes alone.
+    var isFilled: Bool { !password.text.isEmpty || draft.hasRecovery }
+
     /// What will be encrypted if the form is saved.
     var secret: SecretData { secret(of: draft) }
 
