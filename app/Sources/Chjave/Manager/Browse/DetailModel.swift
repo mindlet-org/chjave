@@ -28,6 +28,11 @@ final class DetailModel {
     private(set) var author: String?
     /// Shows the password in clear, for the time chosen in the settings.
     let reveal = Reveal()
+    /// The same for the recovery codes, apart: looking for one does not show
+    /// the password.
+    let recoveryReveal = Reveal()
+    /// Crossing out a recovery code, or putting it back.
+    let marking = Work()
 
     /// How to decrypt. Set by the window's model, which also checks the lock.
     @ObservationIgnored var read: @MainActor (String) async throws -> SecretData = { _ in
@@ -51,7 +56,8 @@ final class DetailModel {
     /// column, and forgets what was decrypted.
     func show(_ entry: Entry?) {
         loading?.cancel()
-        reveal.hide()
+        mask()
+        marking.forgetError()
         if entry?.path != self.entry?.path {
             versions = []
             lastChange = nil
@@ -79,16 +85,32 @@ final class DetailModel {
                 guard !Task.isCancelled else { return }
                 state = .failed(Failure(error))
             }
-            let changes = await vault.history(limit: 500, path: entry.path)
             let readers = await vault.readers(of: entry.path)
             let author = await vault.author()
             guard !Task.isCancelled else { return }
-            // A file that comes or goes is not a version of the entry.
-            versions = changes.filter { !describeChange(commit: $0).isAboutFiles }
-            lastChange = changes.first
             self.readers = readers
             self.author = author
+            await readVersions(of: entry.path)
         }
+    }
+
+    private func readVersions(of path: String) async {
+        let changes = await vault.history(limit: 500, path: path)
+        guard !Task.isCancelled, entry?.path == path else { return }
+        // A file that comes or goes is not a version of the entry.
+        versions = changes.filter { !describeChange(commit: $0).isAboutFiles }
+        lastChange = changes.first
+    }
+
+    /// Crosses out a recovery code of the entry on screen, or puts it back.
+    /// What is shown stays as it is, but for that code.
+    func mark(_ code: RecoveryCode, used: Bool) async {
+        guard let path = entry?.path, secret != nil else { return }
+        let marked = await marking.run { try await vault.markRecoveryCode(code, of: path, used: used) }
+        // Another entry meanwhile, or a locked screen: nothing is shown.
+        guard let marked, entry?.path == path, secret != nil else { return }
+        state = .loaded(marked)
+        await readVersions(of: path)
     }
 
     /// Reads the same entry again, after it was saved.
@@ -100,12 +122,22 @@ final class DetailModel {
     func fail(_ failure: Failure, for entry: Entry) {
         guard entry.path == self.entry?.path else { return }
         loading?.cancel()
-        reveal.hide()
+        mask()
         state = .failed(failure)
+    }
+
+    /// Nothing stays in clear.
+    func mask() {
+        reveal.hide()
+        recoveryReveal.hide()
     }
 
     /// Shows the password in clear, or masks it again.
     func toggleReveal() {
         if secret == nil { reveal.hide() } else { reveal.toggle(for: settings.revealLifetime) }
+    }
+
+    func toggleRecoveryReveal() {
+        if secret == nil { recoveryReveal.hide() } else { recoveryReveal.toggle(for: settings.revealLifetime) }
     }
 }

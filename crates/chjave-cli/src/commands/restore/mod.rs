@@ -13,6 +13,7 @@ mod choose;
 use chjave_core::Error;
 use chjave_core::dev::quote;
 use chjave_core::keys::KnownKeys;
+use chjave_core::recovery;
 use chjave_core::secret::Secret;
 use chjave_core::store::{Gone, Store, Version};
 use clap::Args;
@@ -94,9 +95,11 @@ pub fn run(ctx: &Ctx, args: &RestoreArgs) -> Outcome {
     let number = versions.len() - index;
     let version = &versions[index];
     let current = store.read(path)?;
-    let old = store
+    let mut old = store
         .read_version(&version.path, &version.commit.id)
         .map_err(|error| unreadable(ctx, error))?;
+    // As the store brings it back: a code used since stays crossed out.
+    recovery::keep_used(&mut old.recovery, &current.recovery);
 
     let mut changed = old.changed_fields(&current);
     if !args.field.is_empty() {
@@ -399,6 +402,7 @@ fn is_filled(secret: &Secret, field: Field) -> bool {
         || match field {
             Field::Password => !secret.password.is_empty(),
             Field::Otp => secret.has_otp(),
+            Field::Recovery => !secret.recovery.is_empty(),
             Field::Notes => !secret.notes.is_empty(),
             _ => false,
         }
@@ -411,7 +415,7 @@ fn plain(secret: &Secret, field: Field) -> Option<&str> {
         Field::Url => secret.url.as_deref(),
         Field::Env => secret.env.as_deref(),
         Field::Expires => secret.expires.as_deref(),
-        Field::Password | Field::Otp | Field::Notes => None,
+        Field::Password | Field::Otp | Field::Recovery | Field::Notes => None,
     };
     value.map(str::trim).filter(|value| !value.is_empty())
 }
@@ -425,6 +429,10 @@ fn value(ctx: &Ctx, sides: &Sides, field: Field, secret: &Secret, index: usize) 
     }
     if !is_filled(secret, field) {
         return m.restore_none().to_string();
+    }
+    if field == Field::Recovery {
+        let codes = &secret.recovery;
+        return m.recovery_left(recovery::left(codes), codes.len());
     }
     if field == Field::Notes {
         return m.hidden_lines(secret.notes.lines().count());

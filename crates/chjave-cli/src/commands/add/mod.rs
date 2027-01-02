@@ -202,6 +202,7 @@ fn from_options(ctx: &Ctx, store: &Store, args: &AddArgs) -> Result<(String, Sec
         otp_uri,
         env: args.env.clone(),
         expires: args.expires.clone(),
+        recovery: Vec::new(),
         notes: String::new(),
     };
     Ok((path, secret))

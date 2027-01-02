@@ -13,6 +13,8 @@ import Observation
 final class ClipboardModel {
     enum Kind: Equatable {
         case password, otp, username
+        /// A recovery code, crossed out as it is copied.
+        case recovery
         /// `export NAME='value'`: a secret.
         case export
         /// `NAME=chjave://path`: a name, not a secret.

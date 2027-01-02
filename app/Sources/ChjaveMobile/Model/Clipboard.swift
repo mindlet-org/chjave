@@ -26,13 +26,14 @@ enum Clipboard {
 /// entry, until when. Never the value itself.
 struct CopyNotice: Equatable, Identifiable {
     enum Kind {
-        case password, code, username, address, notes
+        case password, code, recovery, username, address, notes
 
         /// "Password copied": in the banner, and aloud.
         var title: String {
             switch self {
             case .password: String(localized: "Password copied")
             case .code: String(localized: "2FA code copied")
+            case .recovery: String(localized: "Recovery code copied and crossed out")
             case .username: String(localized: "Username copied")
             case .address: String(localized: "Address copied")
             case .notes: String(localized: "Notes copied")

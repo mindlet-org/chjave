@@ -411,7 +411,7 @@ enum ManagerCommand: CaseIterable {
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
     case addPerson, tidy, addSpace
-    case filter, edit, addFile, favorite, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
+    case filter, edit, addFile, favorite, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, useRecovery, revealRecovery, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
@@ -477,6 +477,8 @@ extension ManagerModel {
             guard isBrowsing, selectedEntry != nil else { return false }
             return detail.secret.map { $0.username?.nonBlank != nil } ?? true
         case .copyCode: return isBrowsing && selectedEntry.map { $0.hasOtp != false } ?? false
+        case .useRecovery: return isBrowsing && detail.secret?.nextRecovery != nil
+        case .revealRecovery: return isBrowsing && detail.secret?.recovery.isEmpty == false
         // The variable is only known once the entry is decrypted.
         case .copyExport, .copyReference: return isBrowsing && detail.secret?.env?.nonBlank != nil
         case .openAddress: return isBrowsing && (detail.secret?.url?.nonBlank != nil || folderSite != nil)
@@ -508,6 +510,8 @@ extension ManagerModel {
         case .copyPassword: if history != nil { copyVersionPassword() } else { copyPassword() }
         case .copyUsername: copyUsername()
         case .copyCode: copyCode()
+        case .useRecovery: useRecoveryCode()
+        case .revealRecovery: detail.toggleRecoveryReveal()
         case .copyExport: copyExport()
         case .copyReference: copyReference()
         case .openAddress: if let folderSite { openSite(of: folderSite) } else { openAddress() }

@@ -62,6 +62,10 @@ pub fn run(ctx: &Ctx, query: &[String]) -> Outcome {
         Choice::Interrupted => Ok(Exit::Interrupted),
         Choice::Password(entry) => {
             let secret = store.read(&entry.path)?;
+            if secret.password.is_empty() {
+                // It may hold recovery codes alone.
+                return Err(Failure::message(m.no_such_field(&entry.path, "password")));
+            }
             ctx.remember(&entry.path, &secret, true);
             let seconds = copy(ctx, &secret.password)?;
             ctx.err

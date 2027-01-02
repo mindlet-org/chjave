@@ -9,6 +9,8 @@ extension ManagerModel {
 
     func copyPassword() {
         copy { secret, entry in
+            // An entry may hold recovery codes and no password.
+            guard !secret.password.isEmpty else { return false }
             self.services.clipboard.copySecret(
                 secret.password, kind: .password, entryPath: entry.path,
                 lifetime: self.services.settings.clipboardLifetime)
@@ -59,6 +61,26 @@ extension ManagerModel {
         }
     }
 
+    /// Copies a recovery code, the next one unless told which, and crosses it
+    /// out: a site takes each one once. The copy comes first: the day it is
+    /// needed, nothing may come in between.
+    func useRecoveryCode(_ code: RecoveryCode? = nil) {
+        // One at a time: a code copied is a code crossed out.
+        guard let entry = detail.entry, let code = code ?? detail.secret?.nextRecovery, !detail.marking.isRunning
+        else { return }
+        services.clipboard.copySecret(
+            code.code, kind: .recovery, entryPath: entry.path, lifetime: services.settings.clipboardLifetime)
+        Task {
+            await detail.mark(code, used: true)
+            await vault.markUsed(entry.path)
+        }
+    }
+
+    /// Crosses out a code used elsewhere, or puts back one that was not.
+    func markRecoveryCode(_ code: RecoveryCode, used: Bool) {
+        Task { await detail.mark(code, used: used) }
+    }
+
     /// Opens the address of the entry in the browser.
     func openAddress() {
         if let address = detail.secret?.url?.nonBlank { open(address: address) }
@@ -94,10 +116,10 @@ extension ManagerModel {
 
     // MARK: Editing
 
-    func beginEdit() {
+    func beginEdit(addingRecovery: Bool = false) {
         guard let entry = detail.entry, let secret = detail.secret, sheet == nil else { return }
-        detail.reveal.hide()
-        form = EntryFormModel(entry: entry, secret: secret)
+        detail.mask()
+        form = EntryFormModel(entry: entry, secret: secret, addsRecovery: addingRecovery)
     }
 
     func cancelEdit() {
@@ -284,7 +306,7 @@ extension ManagerModel {
         guard canOpenHistory, let entry = selectedEntry else { return }
         let history = HistoryModel(
             entry: entry, current: detail.entry?.path == entry.path ? detail.secret : nil, services: services)
-        detail.reveal.hide()
+        detail.mask()
         self.history = history
         history.open()
     }

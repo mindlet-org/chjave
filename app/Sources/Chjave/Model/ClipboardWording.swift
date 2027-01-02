@@ -13,6 +13,7 @@ extension ClipboardModel.Banner {
         switch copy?.kind {
         case .password: .noticePasswordTitle
         case .otp: .noticeOtpTitle
+        case .recovery: .noticeRecoveryTitle
         case .username: .noticeUsernameTitle
         case .export: .noticeExportTitle
         case .reference: .noticeReferenceTitle
@@ -25,7 +26,7 @@ extension ClipboardModel.Banner {
     var origin: String {
         guard let copy else { return String(localized: .noticeClearedDetail) }
         return switch copy.kind {
-        case .password, .otp, .export: copy.entryPath
+        case .password, .otp, .recovery, .export: copy.entryPath
         case .username, .reference, .commit: String(localized: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? ""))
         }
     }
@@ -38,6 +39,7 @@ extension ClipboardModel.Banner {
         return switch copy.kind {
         case .password: .noticePasswordDetail(path: copy.entryPath, seconds: seconds)
         case .otp: .noticeOtpDetail(path: copy.entryPath, seconds: seconds)
+        case .recovery: .noticeRecoveryDetail(path: copy.entryPath, seconds: seconds)
         case .export: .noticeExportDetail(path: copy.entryPath, seconds: seconds)
         case .username, .reference, .commit: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? "")
         }

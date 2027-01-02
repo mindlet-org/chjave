@@ -96,20 +96,25 @@ extension Field where Trailing == EmptyView {
     }
 }
 
-/// A field of several lines, for notes. `↵` goes to the next line here,
+/// A field of several lines, for notes and recovery codes. `↵` goes to the next line here,
 /// which is why forms save with `⌘↵`.
 struct TextArea<ID: Hashable>: View {
     let label: LocalizedStringResource
     @Binding var text: String
+    var prompt: LocalizedStringResource?
+    /// Fixed-width letters, for codes.
+    var mono = false
+    /// False when the form wrote it above something else.
+    var showsLabel = true
     var lines = 3
     let id: ID
     var focus: FocusState<ID?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SystemLabel(label)
+            if showsLabel { SystemLabel(label) }
             TextEditor(text: $text)
-                .font(Theme.sans(14))
+                .font(mono ? Theme.mono(13.5, weight: .regular) : Theme.sans(14))
                 .foregroundStyle(Color.ink)
                 .tint(Color.ink)
                 .scrollContentBackground(.hidden)
@@ -119,6 +124,17 @@ struct TextArea<ID: Hashable>: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 9)
                 .frame(height: CGFloat(18 + 20 * lines))
+                .overlay(alignment: .topLeading) {
+                    if let prompt, text.isEmpty {
+                        Text(prompt)
+                            .font(Theme.sans(14))
+                            .foregroundStyle(Color.tertiaryInk)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .background(isFocused ? Color.paper : Color.surface)
                 .border(isFocused ? Color.ink : Color.hairline, width: isFocused ? 2 : 1)
                 .accessibilityLabel(Text(label))

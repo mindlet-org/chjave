@@ -70,6 +70,8 @@ struct NewEntrySheet: View {
                     drop: { image in Task { await new.readQr(image) } }
                 )
                 .id(Input.otp)
+                RecoveryField(label: .recoveryNew, draft: $new.draft, lines: 2, id: Input.recovery, focus: $focus)
+                    .id(Input.recovery)
             }
             // `↵` goes to the next line here; `⌘↵` still creates the entry.
             TextArea(label: .detailNotes, text: $new.draft.notes, lines: 3, id: Input.notes, focus: $focus).id(Input.notes)

@@ -18,6 +18,7 @@ use crate::commands::edit::EditArgs;
 use crate::commands::file::FileArgs;
 use crate::commands::log::LogArgs;
 use crate::commands::mv::MvArgs;
+use crate::commands::recovery::RecoveryArgs;
 use crate::commands::restore::RestoreArgs;
 use crate::commands::rm::RmArgs;
 use crate::commands::share::ShareArgs;
@@ -58,6 +59,7 @@ pub struct Cli {
 pub enum Command {
     Show(ShowArgs),
     Otp(OtpArgs),
+    Recovery(RecoveryArgs),
     Ls(LsArgs),
     Add(AddArgs),
     Edit(EditArgs),
@@ -89,6 +91,7 @@ impl Command {
         match self {
             Command::Show(_) => "show",
             Command::Otp(_) => "otp",
+            Command::Recovery(args) => args.action.verb(),
             Command::Ls(_) => "ls",
             Command::Add(_) => "add",
             Command::Edit(_) => "edit",
@@ -145,6 +148,8 @@ pub enum Field {
     Url,
     // The current two-factor code, never the secret it comes from.
     Otp,
+    /// The recovery codes left, one per line.
+    Recovery,
     Notes,
     /// The variable of a secret for developers.
     Env,
@@ -153,11 +158,12 @@ pub enum Field {
 
 impl Field {
     /// In the order they are shown and changed.
-    pub const ALL: [Field; 7] = [
+    pub const ALL: [Field; 8] = [
         Field::Password,
         Field::Username,
         Field::Url,
         Field::Otp,
+        Field::Recovery,
         Field::Env,
         Field::Expires,
         Field::Notes,
@@ -170,6 +176,7 @@ impl Field {
             Field::Username => "username",
             Field::Url => "url",
             Field::Otp => "otp",
+            Field::Recovery => "recovery",
             Field::Notes => "notes",
             Field::Env => "env",
             Field::Expires => "expires",
@@ -583,7 +590,7 @@ mod tests {
         let text: Vec<String> = lines.iter().map(Line::plain).collect();
         assert!(text[0].contains("nope"), "{text:?}");
         assert!(
-            text[1].contains("password, username, url, otp, notes, env, expires"),
+            text[1].contains("password, username, url, otp, recovery, notes, env, expires"),
             "{text:?}"
         );
     }

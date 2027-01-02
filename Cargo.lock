@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "chjave-cli"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "arboard",
  "chjave-core",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "chjave-core"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "data-encoding",
  "getrandom",
@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "chjave-ffi"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "chjave-core",
  "thiserror",

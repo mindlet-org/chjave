@@ -138,6 +138,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         None => commands::pick::run(ctx, &cli.query),
         Some(Command::Show(args)) => commands::show::run(ctx, args),
         Some(Command::Otp(args)) => commands::otp::run(ctx, args),
+        Some(Command::Recovery(args)) => commands::recovery::run(ctx, args),
         Some(Command::Ls(args)) => commands::ls::run(ctx, args),
         Some(Command::Add(args)) => commands::add::run(ctx, args),
         Some(Command::Edit(args)) => commands::edit::run(ctx, args),

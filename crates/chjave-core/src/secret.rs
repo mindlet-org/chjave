@@ -8,11 +8,14 @@
 //! A secret for developers (an API key, a token) is an entry like any
 //! other, with two more lines: `env: STRIPE_SECRET_KEY`, the variable a
 //! program reads it from, and `expires: 2027-03-01`, the day it stops
-//! working. `pass` shows them as two lines of notes: nothing breaks.
+//! working. `pass` shows them as two lines of notes: nothing breaks. So it
+//! does for the recovery codes of an account: see [`crate::recovery`].
 
 use std::fmt;
 
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+use crate::recovery::{self, RecoveryCode};
 
 /// The content of an entry. Wiped from memory when dropped.
 #[derive(Clone, Default, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
@@ -28,6 +31,9 @@ pub struct Secret {
     /// The day the secret stops working, as written: `2027-03-01`.
     /// `crate::dev::Day` reads it.
     pub expires: Option<String>,
+    /// What the site gave to get back in without the two-factor code, in
+    /// its order, those already used included.
+    pub recovery: Vec<RecoveryCode>,
     /// Every other line, kept as written.
     pub notes: String,
 }
@@ -81,6 +87,10 @@ impl Secret {
                         secret.otp_uri = Some(value.to_string());
                         continue;
                     }
+                    if let Some(code) = RecoveryCode::from_line(&key, value) {
+                        secret.recovery.push(code);
+                        continue;
+                    }
                 }
             }
             notes.push(line);
@@ -92,9 +102,10 @@ impl Secret {
     }
 
     /// Writes the entry back as text, in one fixed order: password, username,
-    /// address, variable, expiry, two-factor setup, notes. `pass` and
-    /// `pass-otp` read it as is.
+    /// address, variable, expiry, two-factor setup, recovery codes, notes.
+    /// `pass` and `pass-otp` read it as is.
     pub fn to_text(&self) -> Zeroizing<String> {
+        let recovery: Vec<String> = self.recovery.iter().map(RecoveryCode::label).collect();
         let mut lines = vec![("", self.password.as_str())];
         let fields = [
             ("username: ", &self.username),
@@ -106,6 +117,9 @@ impl Secret {
         ];
         for (label, value) in fields {
             lines.extend(non_empty(value).map(|value| (label, value)));
+        }
+        for (label, code) in recovery.iter().zip(&self.recovery) {
+            lines.push((label, &code.code));
         }
         let notes = self.notes.trim();
         if !notes.is_empty() {
@@ -147,6 +161,9 @@ impl Secret {
         if non_empty(&self.otp_uri) != non_empty(&other.otp_uri) {
             changed.push("otp");
         }
+        if self.recovery != other.recovery {
+            changed.push("recovery");
+        }
         if self.notes.trim() != other.notes.trim() {
             changed.push("notes");
         }
@@ -166,6 +183,10 @@ impl Secret {
                 "env" => secret.env.clone_from(&edited.env),
                 "expires" => secret.expires.clone_from(&edited.expires),
                 "otp" => secret.otp_uri.clone_from(&edited.otp_uri),
+                "recovery" => {
+                    secret.recovery =
+                        recovery::with_changes(&self.recovery, &opened.recovery, &edited.recovery);
+                }
                 _ => secret.notes.clone_from(&edited.notes),
             }
         }
@@ -201,6 +222,7 @@ impl fmt::Debug for Secret {
             .field("otp_uri", &self.otp_uri.as_ref().map(|_| "<hidden>"))
             .field("env", &self.env)
             .field("expires", &self.expires)
+            .field("recovery", &self.recovery)
             .field("notes", &format_args!("{} characters", self.notes.len()))
             .finish()
     }
@@ -272,6 +294,33 @@ mod tests {
         let mut other = secret.clone();
         other.expires = Some("2028-01-01".into());
         assert_eq!(other.changed_fields(&secret), ["expires"]);
+    }
+
+    #[test]
+    fn reads_and_writes_recovery_codes() {
+        let text = "pw\nurl: example.com\nrecovery code: 100200301\n\
+                    recovery code used 2027-01-02: 400500602\n\
+                    recovery code: correct horse: battery\na note\n";
+        let secret = Secret::parse(text);
+        assert_eq!(secret.recovery.len(), 3);
+        assert_eq!(secret.recovery[1].code, "400500602");
+        assert_eq!(secret.recovery[1].used.unwrap().to_string(), "2027-01-02");
+        assert_eq!(recovery::left(&secret.recovery), 2);
+        assert_eq!(secret.notes, "a note");
+        let written = secret.to_text();
+        assert_eq!(written.as_str(), text);
+        assert_eq!(written.capacity(), written.len());
+
+        // Said in another way, it is a note, and stays as written.
+        let note = "recovery code used yesterday: 1234\nrecovery codes: in the safe";
+        assert_eq!(Secret::parse(&format!("pw\n{note}")).notes, note);
+    }
+
+    #[test]
+    fn an_entry_may_hold_recovery_codes_alone() {
+        let secret = Secret::parse("\nrecovery code: 100200301\n");
+        assert!(secret.password.is_empty());
+        assert_eq!(secret.to_text().as_str(), "\nrecovery code: 100200301\n");
     }
 
     #[test]

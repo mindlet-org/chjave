@@ -20,6 +20,7 @@ mod file;
 mod log;
 mod mv;
 mod questions;
+mod recovery;
 mod restore;
 mod rm;
 mod share;
@@ -382,6 +383,7 @@ impl Messages {
             Field::Username => self.label_username(),
             Field::Url => self.label_url(),
             Field::Otp => self.label_otp(),
+            Field::Recovery => self.label_recovery(),
             Field::Notes => self.label_notes(),
             Field::Env => self.label_env(),
             Field::Expires => self.label_expires(),
@@ -1523,6 +1525,7 @@ impl Messages {
             "restore" => self.restore_about(),
             "share" => self.share_about(),
             "file" => self.file_about(),
+            "recovery" => self.recovery_about(),
             "space" => self.space_about(""),
             // An action of `chjave space`: "space invite".
             action if action.starts_with("space ") => self.space_about(&action[6..]),
@@ -1647,6 +1650,7 @@ impl Messages {
             "restore" => self.restore_examples(),
             "share" => self.share_examples(),
             "file" => self.file_examples(),
+            "recovery" => self.recovery_examples(),
             "space" => self.space_examples(""),
             action if action.starts_with("space ") => self.space_examples(&action[6..]),
             "gen" => vec![
@@ -1803,12 +1807,12 @@ impl Messages {
                 "l'entrée, par exemple mindlet/github",
             ),
             ("show", "reveal") => self.pick(
-                "show the password and the notes in clear",
-                "afficher le mot de passe et les notes en clair",
+                "show the password, the recovery codes and the notes in clear",
+                "afficher le mot de passe, les codes de secours et les notes en clair",
             ),
             ("show", "field") => self.pick(
-                "print one field alone: password, username, url, otp, notes, env or expires",
-                "afficher un champ seul : password, username, url, otp, notes, env ou expires",
+                "print one field alone: password, username, url, otp, recovery, notes, env or expires",
+                "afficher un champ seul : password, username, url, otp, recovery, notes, env ou expires",
             ),
             ("ls", "folder") => self.pick("list this folder only", "ne lister que ce dossier"),
             (_, "length") => self.pick(
@@ -1864,6 +1868,7 @@ impl Messages {
             ("restore", argument) => self.restore_option(argument),
             ("share", argument) => self.share_option(argument),
             ("file", argument) => self.file_option(argument),
+            ("recovery", argument) => self.recovery_option(argument),
             (action, argument) if action.starts_with("space ") => {
                 self.space_option(&action[6..], argument)
             }

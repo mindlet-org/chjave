@@ -25,6 +25,8 @@ pub enum Role {
     Strong,
     /// Secondary: a label, a detail.
     Dim,
+    /// Crossed out: it was used, it no longer works.
+    Gone,
     /// The letters a search found: bold and underlined, never coloured.
     Found,
     /// The accent badge: "this just happened", "you are here".
@@ -282,7 +284,8 @@ impl Paint {
     }
 
     /// The "SGR" codes of a role: the numbers between `ESC[` and `m`.
-    /// 1 is bold, 2 is faint, 4 is underlined, 7 swaps text and background.
+    /// 1 is bold, 2 is faint, 4 is underlined, 9 is crossed out, 7 swaps text
+    /// and background.
     fn codes(self, role: Role, selected: bool) -> String {
         if self == Paint::Nothing {
             return String::new();
@@ -304,6 +307,7 @@ impl Paint {
             Role::Text => String::new(),
             Role::Strong => "1".to_string(),
             Role::Dim => "2".to_string(),
+            Role::Gone => "2;9".to_string(),
             Role::Found => "1;4".to_string(),
             Role::Good => format!("1;{}", self.badge(LAVANDE, 105, 147)),
             Role::Warn => format!("1;{}", self.badge(SIGNAL, 103, 203)),

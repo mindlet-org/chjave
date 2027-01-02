@@ -8,6 +8,7 @@
 //! zone rules of the system, so daylight saving time is right.
 
 use chjave_core::clock;
+use chjave_core::dev::Day;
 use jiff::Timestamp;
 use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
@@ -37,6 +38,12 @@ impl Clock {
 
     pub fn now(&self) -> u64 {
         self.now
+    }
+
+    /// The day it is for the person.
+    pub fn today(&self) -> Day {
+        let today = self.local(self.now).strftime("%Y-%m-%d").to_string();
+        Day::parse(&today).unwrap_or(Day::from_unix(self.now))
     }
 
     /// How long ago, in a few characters: "just now", "2 min ago",

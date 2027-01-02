@@ -52,7 +52,7 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     }
     lines.push(Line::new());
     lines.push(Line::new().strong(m.help_commands()));
-    lines.push(group(m.group_read(), "show  otp  ls"));
+    lines.push(group(m.group_read(), "show  otp  recovery  ls"));
     lines.push(group(m.group_write(), "add  gen  edit  mv  rm"));
     lines.push(group(m.group_past(), "log  restore"));
     lines.push(group(m.label_files(), "file"));
@@ -165,7 +165,7 @@ mod tests {
             lines[3],
             "  chjave                          chercher une entrée, copier son mot de passe"
         );
-        assert!(text.contains("  lire            show  otp  ls"));
+        assert!(text.contains("  lire            show  otp  recovery  ls"));
         assert!(text.contains("      --json        sortie JSON, pour les scripts"));
     }
 

@@ -116,9 +116,10 @@ export const en = {
     rows: [
       { keys: ['⌥', 'Space'], title: 'Quick search', text: 'Over any app, for passwords and 2FA codes.' },
       { keys: ['⌘', '↵'], title: '2FA code', text: 'Copied like a password. Add one from a QR code you paste, drop or capture.' },
+      { keys: ['⌘', '⇧', 'U'], title: 'Recovery codes', text: 'Pasted as the site gives them. One gesture copies one and crosses it out.' },
       { keys: ['⌘', 'Y'], title: 'History', text: 'Every version of an entry, what changed, and a way back.' },
       { keys: ['⌘', '5'], title: 'Health', text: 'Weak, reused or old passwords, each with the button that settles it.' },
-      { keys: ['⌘', '⇧', 'F'], title: 'Files', text: 'Contracts, keys and recovery codes, encrypted and kept with an entry.' },
+      { keys: ['⌘', '⇧', 'F'], title: 'Files', text: 'Contracts, keys and scans, encrypted and kept with an entry.' },
       { keys: ['⌘', '⇧', 'I'], title: 'Import', text: 'From Apple Passwords, Bitwarden, 1Password, Chrome and Firefox.' },
       { keys: ['⌘', '⇧', 'E'], title: 'Space', text: 'Turns a folder into one you share.' },
       { keys: ['⌘', 'L'], title: 'Lock', text: 'Opens again with Touch ID.' },

@@ -48,6 +48,14 @@ extension VaultModel {
         }
     }
 
+    /// Crosses out a recovery code, used today, or makes it good again. Gives
+    /// the entry as it is then.
+    @discardableResult
+    public final func markRecoveryCode(_ code: RecoveryCode, of path: String, used: Bool) async throws -> SecretData {
+        let day = used ? Date.now.day : nil
+        return try await change { try $0.markRecoveryCode(path: path, code: code.code, used: day) }
+    }
+
     /// Gives an entry another name or folder, as `pass mv`. Encrypted again
     /// when the new folder has other keys.
     public final func move(_ path: String, to newPath: String) async throws {

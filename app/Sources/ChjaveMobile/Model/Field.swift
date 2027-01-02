@@ -10,6 +10,7 @@ extension EntryField {
         case .username: String(localized: "Username")
         case .url: String(localized: "Address")
         case .otp: String(localized: "2FA code")
+        case .recovery: String(localized: "Recovery codes")
         case .env: String(localized: "Variable")
         case .expires: String(localized: "Expires")
         case .notes: String(localized: "Notes")
@@ -17,13 +18,14 @@ extension EntryField {
     }
 
     /// A value that may be shown on screen: the password is never shown
-    /// without asking, and a 2FA setup is named, not written.
+    /// without asking, a 2FA setup is named, and recovery codes are counted.
     func display(in secret: SecretData, revealed: Bool = false) -> String {
         let value = value(in: secret)
         guard !value.isEmpty else { return "—" }
         return switch self {
         case .password: revealed ? value : String(repeating: "•", count: min(max(value.count, 8), 16))
         case .otp: Self.otpName(value)
+        case .recovery: String(localized: "\(secret.recovery.count) codes")
         default: value
         }
     }

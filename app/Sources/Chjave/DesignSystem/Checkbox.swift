@@ -12,12 +12,7 @@ struct Checkbox: View {
             isOn.toggle()
         } label: {
             HStack(spacing: 8) {
-                ZStack {
-                    Rectangle().fill(isOn ? Color.inverse : Color.clear)
-                    if isOn { Icon(.Icons.check, size: 12).foregroundStyle(Color.onInverse) }
-                }
-                .frame(width: 16, height: 16)
-                .border(Color.ink, width: 1)
+                CheckMark(isOn: isOn)
                 Text(label).font(Theme.sans(13)).foregroundStyle(Color.ink)
                 if let hint {
                     Spacer(minLength: 8)
@@ -28,5 +23,19 @@ struct Checkbox: View {
         }
         .buttonStyle(PressedStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The box alone, for a line that has its own words.
+struct CheckMark: View {
+    let isOn: Bool
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(isOn ? Color.inverse : Color.clear)
+            if isOn { Icon(.Icons.check, size: 12).foregroundStyle(Color.onInverse) }
+        }
+        .frame(width: 16, height: 16)
+        .border(Color.ink, width: 1)
     }
 }

@@ -29,6 +29,8 @@ mod mv;
 mod people;
 #[path = "cli/quoting.rs"]
 mod quoting;
+#[path = "cli/recovery.rs"]
+mod recovery;
 #[path = "cli/restore.rs"]
 mod restore;
 #[path = "cli/rm.rs"]
@@ -751,11 +753,17 @@ fn help_starts_with_examples_and_wrong_commands_exit_2() {
     );
     assert_eq!(lines[2], "Examples");
     assert!(lines[3].starts_with("  chjave "), "{}", lines[3]);
-    assert!(help.out.contains("  read            show  otp  ls"));
+    assert!(
+        help.out
+            .contains("  read            show  otp  recovery  ls")
+    );
 
     let help = sandbox.run_fr(&["--help"]);
     assert!(help.out.contains("Exemples"));
-    assert!(help.out.contains("  lire            show  otp  ls"));
+    assert!(
+        help.out
+            .contains("  lire            show  otp  recovery  ls")
+    );
     assert!(
         help.out
             .contains("      --json        sortie JSON, pour les scripts")
@@ -1555,7 +1563,7 @@ fn mcp_works_on_the_store_and_never_gives_a_secret() {
     // The notification has no answer: one reply per question.
     assert_eq!(replies.len(), 9);
     assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 11);
     let result = |index: usize| &replies[index]["result"]["structuredContent"];
     assert_eq!(result(2)["username"], "ada@example.com");
     assert_eq!(result(2)["has_password"], true);

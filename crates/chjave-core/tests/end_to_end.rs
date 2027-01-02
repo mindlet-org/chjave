@@ -56,6 +56,7 @@ fn a_store_from_creation_to_sync() {
         ),
         env: None,
         expires: None,
+        recovery: Vec::new(),
         notes: "recovery codes are in the safe".to_string(),
     };
     store.add("mindlet/github", &github).unwrap();

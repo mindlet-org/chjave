@@ -22,6 +22,7 @@ pub mod otp;
 pub mod pick;
 mod places;
 mod question;
+pub mod recovery;
 pub mod restore;
 pub mod rm;
 pub mod run;

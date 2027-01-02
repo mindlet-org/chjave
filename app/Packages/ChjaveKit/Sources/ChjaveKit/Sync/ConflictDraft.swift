@@ -103,6 +103,8 @@ public struct ConflictDraft: Equatable, Sendable {
             for line in item.lines where choices[line] == .theirs {
                 line.field?.copy(from: theirs, to: &merged)
             }
+            // Whatever list is chosen, a code either side used is used.
+            merged.recovery = keepUsedCodes(codes: merged.recovery, others: theirs.recovery)
             return Settlement(path: item.path, secret: merged)
         }
     }

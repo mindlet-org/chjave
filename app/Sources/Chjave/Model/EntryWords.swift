@@ -13,6 +13,7 @@ extension EntryField {
         case .username: .detailUsername
         case .url: .detailUrl
         case .otp: .detailOtp
+        case .recovery: .detailRecovery
         case .env: .historyFieldEnv
         case .expires: .historyFieldExpires
         case .notes: .detailNotes
@@ -26,6 +27,7 @@ extension EntryField {
         case .username: .historyFieldUsername
         case .url: .historyFieldUrl
         case .otp: .historyFieldOtp
+        case .recovery: .historyFieldRecovery
         case .env: .historyFieldEnv
         case .expires: .historyFieldExpires
         case .notes: .historyFieldNotes
@@ -39,6 +41,7 @@ extension EntryField {
         case .username: .historyFieldUsernameTitle
         case .url: .historyFieldUrlTitle
         case .otp: .historyFieldOtpTitle
+        case .recovery: .historyFieldRecoveryTitle
         case .env: .historyFieldEnvTitle
         case .expires: .historyFieldExpiresTitle
         case .notes: .historyFieldNotesTitle
@@ -52,6 +55,7 @@ extension EntryField {
         case .username: .journalFieldUsername
         case .url: .journalFieldUrl
         case .otp: .journalFieldOtp
+        case .recovery: .journalFieldRecovery
         case .env: .journalFieldEnv
         case .expires: .journalFieldExpires
         case .notes: .journalFieldNotes

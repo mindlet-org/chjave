@@ -8,7 +8,7 @@ struct EntryTests {
     @Test func fieldsReadAndCopyWhatTheyName() {
         let full = SecretData(
             password: "p", username: "ada", url: "site.example", otpUri: "otpauth://x", env: "TOKEN",
-            expires: "2027-01-01", notes: "n")
+            expires: "2027-01-01", recovery: [.code("1111-aaaa")], notes: "n")
         for field in EntryField.allCases {
             var target = SecretData.with()
             field.copy(from: full, to: &target)
@@ -47,6 +47,38 @@ struct EntryTests {
         #expect(draft.secret(for: "site").otpUri == secret.otpUri)
         draft.otp = ""
         #expect(draft.secret(for: "site").otpUri == nil)
+    }
+
+    @Test func aDraftAddsTheCodesAsTheSiteShowsThem() {
+        var draft = SecretDraft(.with(recovery: [.code("1111-aaaa", used: "2027-01-02")]))
+        #expect(draft.foundRecovery.isEmpty)
+        #expect(draft.hasRecovery)
+        draft.newRecovery = "Keep them safe!\n1. 1111-aaaa\n2. 2222-bbbb\n"
+        #expect(draft.foundRecovery == [.code("2222-bbbb")])
+        let secret = draft.secret(for: "site")
+        #expect(secret.recovery == [.code("1111-aaaa", used: "2027-01-02"), .code("2222-bbbb")])
+        #expect(secret.recoveryLeft == 1)
+        #expect(secret.nextRecovery == .code("2222-bbbb"))
+        // Taken off the list, they are gone.
+        draft.recovery = []
+        draft.newRecovery = ""
+        #expect(!draft.hasRecovery)
+    }
+
+    @Test func aUsedCodeIsTheSameCodeAndStaysUsed() {
+        let used = SecretData.with(recovery: [.code("1111", used: "2027-01-02"), .code("2222")])
+        let before = SecretData.with(recovery: [.code("1111"), .code("2222")])
+        #expect(EntryField.differences(used, before).isEmpty)
+        var target = used
+        EntryField.recovery.copy(from: before, to: &target)
+        #expect(target == used)
+    }
+
+    @Test func aDayIsTheOneOfThePerson() throws {
+        let noon = try #require(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 23)))
+        #expect(noon.day == "2027-01-02")
+        #expect(Date(day: "2027-01-02")?.day == "2027-01-02")
+        #expect(Date(day: "yesterday") == nil)
     }
 
     @Test @MainActor func aSearchSaysWhereItFoundTheLetters() {

@@ -12,7 +12,7 @@ struct EntryEditor: View {
     }
 
     private enum Focus: Hashable {
-        case name, username, password, url, notes
+        case name, username, password, url, recovery, notes
     }
 
     @Environment(PhoneVault.self) private var vault
@@ -68,8 +68,9 @@ struct EntryEditor: View {
                             .focused($focus, equals: .url)
                     }
                     otp
+                    if !draft.fields.isDevSecret || draft.fields.hasRecovery { recovery }
                     EditBox(label: "Notes", isFocused: focus == .notes) {
-                        TextField("Recovery codes, answers…", text: $draft.fields.notes, axis: .vertical)
+                        TextField("Security questions, answers…", text: $draft.fields.notes, axis: .vertical)
                             .lineLimit(2...8)
                             .focused($focus, equals: .notes)
                             .padding(.vertical, 12)
@@ -275,6 +276,52 @@ struct EntryEditor: View {
         }
     }
 
+    /// The codes the entry has, on one line, and where the whole page of the
+    /// site is pasted. What was found in it shows before it is saved.
+    private var recovery: some View {
+        let found = draft.fields.foundRecovery
+        let kept = draft.fields.recovery
+        return VStack(alignment: .leading, spacing: 8) {
+            EditBox(
+                label: "Recovery codes", isFocused: focus == .recovery,
+                info: "A site gives these codes to get back in the day the phone that makes the 2FA codes is lost. Each one works once: Chjave crosses out those you use."
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !kept.isEmpty {
+                        HStack(spacing: 8) {
+                            Text("\(kept.count { $0.used == nil }) of \(kept.count) left")
+                            Spacer(minLength: 4)
+                            IconButton(icon: .Icons.x, label: "Remove all the recovery codes") {
+                                draft.fields.recovery = []
+                            }
+                        }
+                        Rule()
+                    }
+                    TextField("Paste them all, as the site shows them", text: $draft.fields.newRecovery, axis: .vertical)
+                        .lineLimit(1...8)
+                        .focused($focus, equals: .recovery)
+                        .privacySensitive()
+                        .padding(.vertical, 12)
+                }
+            }
+            if !found.isEmpty {
+                SystemLabel("\(found.count) codes found", color: .ink)
+                // Apart from each other, so that one cut in two shows.
+                Text(verbatim: found.map(\.code).joined(separator: "   "))
+                    .font(.mono(14, weight: .regular, relativeTo: .callout))
+                    .foregroundStyle(.secondaryInk)
+                    .privacySensitive()
+                if !kept.isEmpty {
+                    Text("If the site made a new set, the old codes no longer work: remove them.")
+                        .font(.inter(14))
+                        .foregroundStyle(.secondaryInk)
+                }
+            } else if draft.fields.newRecovery.nonBlank != nil {
+                SystemLabel("No new code here")
+            }
+        }
+    }
+
     // MARK: Saving
 
     private var isNew: Bool {
@@ -289,7 +336,7 @@ struct EntryEditor: View {
     }
 
     private var canSave: Bool {
-        draft.isNamed && !draft.fields.password.isEmpty && (isNew || draft != original)
+        draft.isNamed && (!draft.fields.password.isEmpty || draft.fields.hasRecovery) && (isNew || draft != original)
     }
 
     private func save() async {

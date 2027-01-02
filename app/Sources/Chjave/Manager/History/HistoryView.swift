@@ -212,7 +212,7 @@ struct VersionDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SystemLabel(.historyCompared).padding(.bottom, 14)
                 HStack(spacing: 16) {
-                    SystemLabel(.historyColumnField).frame(width: 110, alignment: .leading)
+                    SystemLabel(.historyColumnField).frame(width: 124, alignment: .leading)
                     SystemLabel(.historyColumnThen).frame(maxWidth: .infinity, alignment: .leading)
                     SystemLabel(.historyColumnToday(number: history.versions.count)).frame(maxWidth: .infinity, alignment: .leading)
                     Color.clear.frame(width: 96)
@@ -231,11 +231,11 @@ struct VersionDetailView: View {
         }
     }
 
-    /// The fields worth a line: the usual ones, and those of a secret for
-    /// developers when either version has them.
+    /// The fields worth a line: the usual ones, and the rarer ones when either
+    /// version has them.
     private func rows(_ old: SecretData, _ current: SecretData) -> [EntryField] {
         EntryField.allCases.filter { field in
-            guard field == .env || field == .expires else { return true }
+            guard [.recovery, .env, .expires].contains(field) else { return true }
             return !field.value(in: old).isEmpty || !field.value(in: current).isEmpty
         }
     }
@@ -273,7 +273,7 @@ private struct CompareRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            SystemLabel(field.label(isDev: old.isDevSecret)).frame(width: 110, alignment: .leading).padding(.top, 3)
+            SystemLabel(field.label(isDev: old.isDevSecret)).frame(width: 124, alignment: .leading).padding(.top, 3)
             VStack(alignment: .leading, spacing: 8) {
                 value(old, isThen: true)
                 if field == .password, isDifferent {
@@ -331,6 +331,9 @@ private struct CompareRow: View {
             }
         } else if text.isEmpty {
             Text(verbatim: "—").font(Theme.sans(14)).foregroundStyle(Color.tertiaryInk)
+        } else if field == .recovery {
+            // Never shown, and how many were used since says nothing here.
+            Text(.recoveryCount(count: secret.recovery.count)).font(Theme.sans(14)).foregroundStyle(Color.ink)
         } else if field == .otp {
             // The secret of the code is never shown: only whose code it is.
             Text(verbatim: !isThen && !isDifferent ? String(localized: .historySameKey) : Formats.otpName(text))

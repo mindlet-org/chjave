@@ -11,8 +11,9 @@ moment.
 | **Window** | Browse the folders as a tree; create, edit, move and delete entries; move or rename a folder; password generator; sync journal; first-launch setup. |
 | **Favorites** | `⌘D` pins the entries of every day: first in the list, in the quick search and in the menu. Kept on this Mac. |
 | **Folder overview** | What a folder holds without decrypting it: dev secrets and their expiry, accounts and their sites, its last change, its people. |
-| **Files** | A contract, a `.p8` key or recovery codes, encrypted and kept with an entry: drop them on it, `␣` to look, `⌘⇧S` to write one out. |
+| **Files** | A contract, a `.p8` key or a scan, encrypted and kept with an entry: drop them on it, `␣` to look, `⌘⇧S` to write one out. |
 | **2FA codes** | Paste a capture of the QR code a site shows (`⌃⇧⌘4`, then `⌘V`), drop the picture, or paste the secret key: read on the Mac, with the code of the moment shown at once. |
+| **Recovery codes** | What a site gives for the day the phone is lost. Paste them all in the entry (`⌘E`), as the site shows them. `⌘⇧U` copies the next one and crosses it out, `⌘⇧R` shows them; the box before a code crosses it out or puts it back. |
 | **History** | Every version of an entry (`⌘Y`), compared with today field by field; restore the fields you choose. |
 | **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |
 | **Health** | `⌘5`: the points to look at, the most serious first, each with the button that settles it. |
@@ -32,6 +33,7 @@ in [Assistants](assistants.md).
 | `⌥Space` | The quick search, over any app. Another key can be chosen in the settings. |
 | `↵` / `⌘↵` | Copy the password / the 2FA code |
 | `⌥↵` / `⌘U` | Copy the username, in the quick search / in the window |
+| `⌘⇧U` / `⌘⇧R` | Use a recovery code: copied, then crossed out / show them |
 | `⌘N` / `⌘E` | New entry / edit this one |
 | `⌘D` | Pin as a favorite |
 | `⌘Y` | Its history |

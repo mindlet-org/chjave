@@ -17,12 +17,15 @@ final class EntryFormModel: EntryForm {
 
     /// What the form was opened on: only what differs from it is saved.
     let opened: SecretData
+    /// Opened to add recovery codes: the keyboard starts there.
+    let addsRecovery: Bool
 
-    init(entry: Entry, secret: SecretData) {
+    init(entry: Entry, secret: SecretData, addsRecovery: Bool = false) {
         self.entry = entry
         isDevSecret = secret.isDevSecret || entry.isDevSecret
         isEditingOtp = secret.otpUri?.nonBlank == nil
         opened = secret
+        self.addsRecovery = addsRecovery
         super.init(path: entry.path, draft: SecretDraft(secret))
     }
 
@@ -34,7 +37,7 @@ final class EntryFormModel: EntryForm {
     var pathIsValid: Bool { isValidPath(path: trimmedPath) }
 
     var canSave: Bool {
-        !password.text.isEmpty && !otpIsInvalid && pathIsValid && !draft.envIsInvalid && !draft.expiresIsInvalid
+        isFilled && !otpIsInvalid && pathIsValid && !draft.envIsInvalid && !draft.expiresIsInvalid
     }
 
     /// Reads a QR code, then sums it up on one line.

@@ -3,7 +3,7 @@ import ChjaveKit
 import SwiftUI
 
 /// The files kept with an entry, at the end of its detail: a contract, a
-/// `.p8` key, recovery codes. A line for each, that opens without a trace.
+/// `.p8` key, a scan. A line for each, that opens without a trace.
 struct FilesSection: View {
     let model: ManagerModel
     let path: String

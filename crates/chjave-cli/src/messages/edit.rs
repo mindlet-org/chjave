@@ -92,6 +92,7 @@ impl Messages {
             "username" => self.label_username(),
             "url" => self.label_url(),
             "otp" => self.label_otp(),
+            "recovery" => self.recovery_codes(),
             "env" => self.label_env(),
             "expires" => self.pick("expiry", "expiration"),
             "notes" => self.label_notes(),

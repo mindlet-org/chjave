@@ -12,11 +12,13 @@ use chjave_core::dev::{Day, Expiry};
 use chjave_core::git::Commit;
 use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
+use chjave_core::recovery;
 use chjave_core::secret::Secret;
 use chjave_core::space::Event;
 use chjave_core::store::Store;
 use serde::Serialize;
 
+use super::recovery::code_lines;
 use super::{DOT, MASK, copied_line, copy};
 use crate::cli::{Field, ShowArgs};
 use crate::context::Ctx;
@@ -41,6 +43,7 @@ pub fn run(ctx: &Ctx, args: &ShowArgs) -> Outcome {
             let what = match field {
                 Field::Password => m.copied(&args.path),
                 Field::Otp => m.otp_copied(&args.path),
+                Field::Recovery => m.field_copied(m.recovery_codes(), &args.path),
                 _ => m.field_copied(m.field_label(field), &args.path),
             };
             ctx.err.line(copied_line(what, m.cleared_in(seconds)));
@@ -48,7 +51,8 @@ pub fn run(ctx: &Ctx, args: &ShowArgs) -> Outcome {
             ctx.out.raw(&value);
         }
     } else if args.clip {
-        let seconds = copy(ctx, &secret.password)?;
+        let password = field_value(ctx, &args.path, &secret, Field::Password)?;
+        let seconds = copy(ctx, &password)?;
         ctx.err
             .line(copied_line(m.copied(&args.path), m.cleared_in(seconds)));
     } else if ctx.json {
@@ -77,11 +81,22 @@ fn field_value<'a>(
             .ok_or_else(missing)
     };
     match field {
+        // An entry may hold recovery codes alone.
+        Field::Password if secret.password.is_empty() => Err(missing()),
         Field::Password => Ok(Cow::Borrowed(secret.password.as_str())),
         Field::Username => filled(&secret.username),
         Field::Url => filled(&secret.url),
         Field::Env => filled(&secret.env),
         Field::Expires => filled(&secret.expires),
+        // Those that still work.
+        Field::Recovery => {
+            let left = secret.recovery.iter().filter(|code| code.used.is_none());
+            let codes: Vec<&str> = left.map(|code| code.code.as_str()).collect();
+            match codes.is_empty() {
+                true => Err(missing()),
+                false => Ok(Cow::Owned(codes.join("\n"))),
+            }
+        }
         Field::Notes if secret.notes.is_empty() => Err(missing()),
         Field::Notes => Ok(Cow::Borrowed(secret.notes.as_str())),
         Field::Otp => {
@@ -100,7 +115,10 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
     let row = |label: &str| Line::field(2, label, LABELS);
 
     out.line(Line::new().strong(path));
-    out.line(if reveal {
+    out.line(if secret.password.is_empty() {
+        // An entry may hold recovery codes alone.
+        row(m.label_password()).dim("—")
+    } else if reveal {
         row(m.label_password()).strong(secret.password.as_str())
     } else {
         row(m.label_password()).text(MASK)
@@ -118,6 +136,15 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
         out.line(expiry_line(ctx, row(m.label_expires()), expires));
     }
     out.line(row(m.label_otp()).text(m.yes_no(secret.has_otp())));
+    if !secret.recovery.is_empty() {
+        let left = recovery::left(&secret.recovery);
+        out.line(row(m.label_recovery()).text(m.recovery_left(left, secret.recovery.len())));
+        if reveal {
+            for line in code_lines(m, &secret.recovery, true) {
+                out.line(Line::new().text(" ".repeat(LABELS)).join(line));
+            }
+        }
+    }
 
     if !secret.notes.is_empty() {
         if reveal {
@@ -127,7 +154,7 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
                 out.line(row(label).text(note));
             }
         } else {
-            // Notes often hold recovery codes: masked like the password.
+            // Notes may hold secrets: masked like the password.
             let count = secret.notes.lines().count();
             out.line(row(m.label_notes()).text(m.hidden_lines(count)));
         }
@@ -176,7 +203,8 @@ pub fn expiry_line(ctx: &Ctx, line: Line, expires: &str) -> Line {
 
 /// What `--json` prints. The keys are stable and in English. The password
 /// and the notes are only there with `--reveal`; the secret behind the
-/// two-factor codes is never there.
+/// two-factor codes is never there, nor the recovery codes, which
+/// `chjave recovery ls` gives.
 #[derive(Serialize)]
 struct Card<'a> {
     path: &'a str,
@@ -185,6 +213,9 @@ struct Card<'a> {
     env: Option<&'a str>,
     expires: Option<&'a str>,
     otp: bool,
+    /// How many recovery codes still work, and how many there were.
+    recovery_left: usize,
+    recovery_total: usize,
     readers: Vec<String>,
     files: Vec<String>,
     modified_at: Option<String>,
@@ -202,6 +233,8 @@ fn json<'a>(ctx: &Ctx, store: &Store, path: &'a str, secret: &'a Secret, reveal:
         env: secret.env(),
         expires: secret.expires(),
         otp: secret.has_otp(),
+        recovery_left: recovery::left(&secret.recovery),
+        recovery_total: secret.recovery.len(),
         readers: readers::names(store, &KnownKeys::of_gnupg(), path),
         files: file_names(store, path),
         modified_at: last_change(store, path).map(|change| ctx.clock.iso(change.date)),

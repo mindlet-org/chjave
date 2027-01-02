@@ -324,7 +324,7 @@ final class ManagerModel {
 
     /// The window is no longer in front: nothing stays in clear behind it.
     func resignedKey() {
-        detail.reveal.hide()
+        detail.mask()
         history?.reveal.hide()
         form?.password.isRevealed = false
         switch sheet {
