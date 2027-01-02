@@ -137,6 +137,7 @@ pub fn read(text: &str) -> ImportFile {
                 otp_uri: otp.map(|otp| otp_uri(otp, title)),
                 env: None,
                 expires: None,
+                recovery: Vec::new(),
                 notes,
             };
             let problem = if !kind.is_empty() && !kind.eq_ignore_ascii_case("login") {

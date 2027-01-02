@@ -51,8 +51,8 @@ impl Messages {
                 "la version : son numéro (v3) ou le début de son commit",
             ),
             "field" => self.pick(
-                "bring back this field only (repeatable): password, username, url, otp, notes, env, expires",
-                "ne ramener que ce champ (répétable) : password, username, url, otp, notes, env, expires",
+                "bring back this field only (repeatable): password, username, url, otp, recovery, notes, env, expires",
+                "ne ramener que ce champ (répétable) : password, username, url, otp, recovery, notes, env, expires",
             ),
             "yes" => self.pick(
                 "do not ask to confirm (for scripts)",

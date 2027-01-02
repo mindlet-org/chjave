@@ -13,6 +13,7 @@ use std::process::Command;
 
 use chjave_core::attachment::NewFile;
 use chjave_core::audit::audit;
+use chjave_core::dev::Day;
 use chjave_core::gpg::{Gpg, Protection};
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -53,6 +54,7 @@ fn what_a_store_writes_when_something_is_in_the_way() {
     an_option_is_not_a_key(store);
     a_settled_conflict_meets_a_remote_that_moved_on(here, store);
     an_entry_that_moved_did_not_change_its_password(store);
+    a_recovery_code_is_used_once(store);
 }
 
 fn nothing_is_left_of_what_failed(store: &Store) {
@@ -256,4 +258,40 @@ fn an_entry_that_moved_did_not_change_its_password(store: &Store) {
         .map(|item| item.path)
         .collect();
     assert_eq!(to_change, ["shared/away"]);
+}
+
+fn a_recovery_code_is_used_once(store: &Store) {
+    let text = "one\nrecovery code: 1111-aaaa\nrecovery code: 2222-bbbb\n";
+    store.add("codes", &secret(text)).unwrap();
+    let day = Day::parse("2027-01-02");
+    let used = "one\nrecovery code used 2027-01-02: 1111-aaaa\nrecovery code: 2222-bbbb\n";
+
+    let marked = store.mark_recovery_code("codes", "1111-aaaa", day);
+    assert_eq!(marked.unwrap().to_text().as_str(), used);
+    assert_eq!(store.read_text("codes").unwrap().as_str(), used);
+    assert_eq!(last_message(store.root()), "Edit codes: recovery");
+
+    // Done already, or not there: nothing is written.
+    let count = || store.versions("codes").unwrap().len();
+    assert_eq!(count(), 2);
+    store.mark_recovery_code("codes", "1111-aaaa", day).unwrap();
+    store.mark_recovery_code("codes", "none", day).unwrap();
+    assert_eq!(count(), 2);
+
+    // An old version comes back, the code that was used since stays used.
+    store
+        .update("codes", &secret(&used.replace("one", "two")), &["password"])
+        .unwrap();
+    let first = store.versions("codes").unwrap().pop().unwrap();
+    let back = store.restore("codes", &first, &["password", "recovery"]);
+    assert_eq!(back.unwrap(), ["password"]);
+    assert_eq!(store.read_text("codes").unwrap().as_str(), used);
+    store.update("codes", &secret("three"), &[]).unwrap();
+    store.update("codes", &secret(used), &[]).unwrap();
+    assert!(store.bring_back("codes", &first).unwrap().is_empty());
+    store
+        .update("codes", &secret(&used.replace("one", "two")), &["password"])
+        .unwrap();
+    assert_eq!(store.bring_back("codes", &first).unwrap(), ["password"]);
+    assert_eq!(store.read_text("codes").unwrap().as_str(), used);
 }

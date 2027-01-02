@@ -23,7 +23,8 @@ use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
 use chjave_core::{
-    audit, change, dev, health, import, keyring_lock, overview, pinentry, search, share, space,
+    audit, change, dev, health, import, keyring_lock, overview, pinentry, recovery, search, share,
+    space,
 };
 use zeroize::Zeroizing;
 
@@ -260,7 +261,39 @@ pub struct SecretData {
     pub env: Option<String>,
     /// The day it stops working: "2027-03-01".
     pub expires: Option<String>,
+    /// What the site gave to get back in without the two-factor code.
+    pub recovery: Vec<RecoveryCode>,
     pub notes: String,
+}
+
+/// A code a site takes once, in place of the two-factor code.
+#[derive(Clone, uniffi::Record)]
+pub struct RecoveryCode {
+    pub code: String,
+    /// The day it was used: "2027-01-02".
+    pub used: Option<String>,
+}
+
+impl From<&recovery::RecoveryCode> for RecoveryCode {
+    fn from(code: &recovery::RecoveryCode) -> Self {
+        Self {
+            code: code.code.clone(),
+            used: code.used.map(|day| day.to_string()),
+        }
+    }
+}
+
+impl From<RecoveryCode> for recovery::RecoveryCode {
+    fn from(code: RecoveryCode) -> Self {
+        let mut read = Self::new(code.code);
+        read.used = code.used.map(|day| day_or_today(&day));
+        read
+    }
+}
+
+/// A used code never looks good again for a day written another way.
+fn day_or_today(day: &str) -> dev::Day {
+    dev::Day::parse(day).unwrap_or(dev::Day::from_unix(now()))
 }
 
 /// One entry among several decrypted together: what it holds, or why it could
@@ -281,6 +314,7 @@ impl From<&Secret> for SecretData {
             otp_uri: secret.otp_uri.clone(),
             env: secret.env.clone(),
             expires: secret.expires.clone(),
+            recovery: secret.recovery.iter().map(RecoveryCode::from).collect(),
             notes: secret.notes.clone(),
         }
     }
@@ -295,6 +329,7 @@ impl From<SecretData> for Secret {
         secret.otp_uri = data.otp_uri;
         secret.env = data.env;
         secret.expires = data.expires;
+        secret.recovery = data.recovery.into_iter().map(Into::into).collect();
         secret.notes = data.notes;
         secret
     }
@@ -986,6 +1021,20 @@ impl Vault {
         Ok(())
     }
 
+    /// Marks a recovery code of an entry as used on a day ("2027-01-02"), or
+    /// as good again (nil). Gives the entry as it is then: read again first,
+    /// it may have changed elsewhere.
+    pub fn mark_recovery_code(
+        &self,
+        path: String,
+        code: String,
+        used: Option<String>,
+    ) -> Result<SecretData> {
+        let used = used.map(|day| day_or_today(&day));
+        let secret = self.store.mark_recovery_code(&path, &code, used)?;
+        Ok(SecretData::from(&secret))
+    }
+
     pub fn remove(&self, path: String) -> Result<()> {
         self.store.remove(&path)?;
         self.remember(|usage| usage.forget(&path));
@@ -1654,6 +1703,27 @@ pub fn otp_code(uri: String, unix_seconds: u64) -> Result<OtpCode> {
 #[uniffi::export]
 pub fn otp_address(text: String, issuer: String) -> Result<String> {
     Ok(chjave_core::otp::address(&text, &issuer)?)
+}
+
+/// `codes`, then those `text` holds and they lack: what a site shows, or the
+/// file it gives, pasted whole.
+#[uniffi::export]
+pub fn add_recovery_codes(codes: Vec<RecoveryCode>, text: String) -> Vec<RecoveryCode> {
+    let text = Zeroizing::new(text);
+    let mut codes: Vec<recovery::RecoveryCode> = codes.into_iter().map(Into::into).collect();
+    recovery::add(&mut codes, &text);
+    codes.iter().map(RecoveryCode::from).collect()
+}
+
+/// `codes`, those used in `others` marked too: a site takes each one once.
+#[uniffi::export]
+pub fn keep_used_codes(codes: Vec<RecoveryCode>, others: Vec<RecoveryCode>) -> Vec<RecoveryCode> {
+    let read = |codes: Vec<RecoveryCode>| -> Vec<recovery::RecoveryCode> {
+        codes.into_iter().map(Into::into).collect()
+    };
+    let mut codes = read(codes);
+    recovery::keep_used(&mut codes, &read(others));
+    codes.iter().map(RecoveryCode::from).collect()
 }
 
 #[uniffi::export]

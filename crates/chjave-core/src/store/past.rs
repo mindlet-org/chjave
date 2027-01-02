@@ -11,6 +11,7 @@ use crate::change::{Change, Kind};
 use crate::error::Result;
 use crate::files::write_atomically;
 use crate::git::Commit;
+use crate::recovery;
 use crate::secret::Secret;
 use crate::space::{Space, full_name};
 use zeroize::Zeroizing;
@@ -108,14 +109,14 @@ impl Store {
     /// again with its files, for the people who read its folder today.
     /// History is not rewritten: this is a new change. Gives back the
     /// fields that changed; all those the version has when the entry was
-    /// gone.
+    /// gone. Only a recovery code used since does not look good again.
     pub fn bring_back(&self, path: &str, version: &Version) -> Result<Vec<&'static str>> {
         // Checks the name as for any entry: no way out of the store.
         self.file(&version.path)?;
         let encrypted = self.file_in_version(&version.path, &version.commit.id)?;
         let plaintext = self.backend.crypto.decrypt(&encrypted)?;
         let text = Zeroizing::new(String::from_utf8_lossy(&plaintext).into_owned());
-        let old = Secret::parse(&text);
+        let mut old = Secret::parse(&text);
         if !self.contains(path) {
             let file = self.file(path)?;
             let readers = self.recipients(path)?;
@@ -146,11 +147,17 @@ impl Store {
                 })?;
             return Ok(old.changed_fields(&Secret::default()));
         }
-        let changed = old.changed_fields(&self.read(path)?);
+        let current = self.read(path)?;
+        let as_written = old.recovery.clone();
+        recovery::keep_used(&mut old.recovery, &current.recovery);
+        let changed = old.changed_fields(&current);
         if !changed.is_empty() {
-            self.write_bytes(path, &plaintext, |name| {
-                format!("Restore {name}: {}", changed.join(", "))
-            })?;
+            let message = |name: &str| format!("Restore {name}: {}", changed.join(", "));
+            if old.recovery == as_written {
+                self.write_bytes(path, &plaintext, message)?;
+            } else {
+                self.write(path, &old, message)?;
+            }
         }
         Ok(changed)
     }

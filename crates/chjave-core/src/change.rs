@@ -66,7 +66,7 @@ pub struct Change {
     /// The entry: "mindlet/github". Empty for `Kind::Other`.
     pub path: String,
     /// The fields an edit touched, by name: "password", "username", "url",
-    /// "otp", "notes". Never their values. For what happens to the files of
+    /// "otp", "recovery", "notes". Never their values. For what happens to the files of
     /// an entry, their names.
     pub fields: Vec<String>,
     /// For `Kind::Renamed`, the name the entry had before; for
@@ -91,7 +91,7 @@ pub(crate) fn passwords_to_change(body: &str) -> Vec<String> {
 
 /// The fields an edit can name: see [`crate::secret::Secret::changed_fields`].
 const FIELDS: &[&str] = &[
-    "password", "username", "url", "env", "expires", "otp", "notes",
+    "password", "username", "url", "env", "expires", "otp", "recovery", "notes",
 ];
 
 impl Change {

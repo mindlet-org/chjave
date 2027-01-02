@@ -27,6 +27,7 @@ pub mod otp;
 pub mod overview;
 #[cfg(unix)]
 pub mod pinentry;
+pub mod recovery;
 pub mod search;
 pub mod secret;
 pub mod share;

@@ -10,8 +10,8 @@ use crate::style::clean;
 impl Messages {
     pub(super) fn file_about(&self) -> &'static str {
         self.pick(
-            "Keep files with an entry: a contract, a .p8 key, recovery codes.",
-            "Garder des fichiers avec une entrée : un contrat, une clé .p8, des codes de secours.",
+            "Keep files with an entry: a contract, a .p8 key, a scan.",
+            "Garder des fichiers avec une entrée : un contrat, une clé .p8, un scan.",
         )
     }
 

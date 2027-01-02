@@ -12,8 +12,9 @@
 //! never written in a reply. To use one, the assistant copies it to the
 //! clipboard, where it is concealed and cleared as `chjave show -c` does. A
 //! new password is generated here and only its length and strength are told.
-//! Notes are returned only when asked for by name (`include_notes`), since
-//! people keep recovery codes in them.
+//! Recovery codes are counted, never written in a reply either. Notes are
+//! returned only when asked for by name (`include_notes`), since people keep
+//! secrets in them.
 //!
 //! Decrypting goes through `gpg-agent`, as everywhere in Chjave: when the
 //! key is locked, its own dialog asks the person for the passphrase.
@@ -25,6 +26,7 @@ use chjave_core::dev::{Day, Expiry, is_variable_name};
 use chjave_core::generate::{Recipe, generate};
 use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
+use chjave_core::recovery;
 use chjave_core::search::search;
 use chjave_core::secret::Secret;
 use chjave_core::store::Entry;
@@ -50,7 +52,8 @@ const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-
 const INSTRUCTIONS: &str = "Chjave manages a `pass` password store: one GnuPG-encrypted file per entry, \
 named like a path (`mindlet/github`), synced with Git. Secret values never leave this server: \
 to use a password or a 2FA code, copy it to the clipboard with copy_to_clipboard; to give an \
-entry a new password, use update_entry with new_password. Entry names, usernames, addresses, \
+entry a new password, use update_entry with new_password. The recovery codes a site gives for \
+the day the phone is lost go in add_recovery_codes, never in the notes. Entry names, usernames, addresses, \
 variable names and expiry dates are not secret. Notes may be: read them (include_notes) only \
 when the person asks. Ask the person before deleting an entry.";
 
@@ -185,7 +188,8 @@ fn tools() -> Value {
             "name": "get_entry",
             "title": "Read an entry",
             "description": "Decrypt an entry and give its username, address, variable, expiry, and \
-                whether it has a password and a 2FA code. Never the password or the 2FA secret. \
+                whether it has a password and a 2FA code, and how many recovery codes are left. \
+                Never the password, the 2FA secret or the recovery codes. \
                 files are the names of the files kept with it; their content cannot be read here. \
                 The notes only with include_notes, when the person asks: they may hold secrets.",
             "inputSchema": { "type": "object", "required": ["path"], "properties": {
@@ -217,8 +221,9 @@ fn tools() -> Value {
             "title": "Change an entry",
             "description": "Change the fields of an entry. Each field given replaces the old one; an \
                 empty string removes it. append_notes adds lines under the notes without reading \
-                them back. new_password generates a new password here (never returned). The \
-                change is committed and sent.",
+                them back. add_recovery_codes keeps the recovery codes a site gives, each on its \
+                own, to be crossed out once used. new_password generates a new password here \
+                (never returned). The change is committed and sent.",
             "inputSchema": { "type": "object", "required": ["path"], "properties": {
                 "path": path,
                 "username": { "type": "string" },
@@ -226,6 +231,8 @@ fn tools() -> Value {
                 "env": { "type": "string" },
                 "expires": { "type": "string" },
                 "append_notes": { "type": "string", "description": "Lines to add at the end of the notes" },
+                "add_recovery_codes": { "type": "string", "description": "The codes as the site shows them: one per line, or the text of its file" },
+                "replace_recovery_codes": { "type": "boolean", "description": "With add_recovery_codes: a new set, in place of the old one (default false)" },
                 "new_password": { "type": "boolean", "description": "Replace the password with a new one" },
                 "password_length": { "type": "integer", "minimum": 8, "maximum": 128, "description": "For new_password, default 24" },
             } },
@@ -264,6 +271,15 @@ fn tools() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
         },
         {
+            "name": "use_recovery_code",
+            "title": "Use a recovery code",
+            "description": "Copy the next recovery code of an entry to the clipboard of this Mac, and \
+                cross it out: a site takes each code once. Only when the person asks for one. The \
+                value is not returned.",
+            "inputSchema": { "type": "object", "required": ["path"], "properties": { "path": path } },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
+        },
+        {
             "name": "dev_secrets",
             "title": "Secrets for developers",
             "description": "The entries with a variable or an expiry, soonest to expire first, with \
@@ -294,6 +310,7 @@ fn call(ctx: &Ctx, name: &str, args: &Value) -> Option<Result<Value, String>> {
         "get_entry" | "copy_to_clipboard" => "show",
         "create_entry" => "add",
         "update_entry" => "edit",
+        "use_recovery_code" => "recovery use",
         "move_entry" => "mv",
         "delete_entry" => "rm",
         "sync" => "sync",
@@ -310,6 +327,7 @@ fn call(ctx: &Ctx, name: &str, args: &Value) -> Option<Result<Value, String>> {
         "move_entry" => move_entry(ctx, args),
         "delete_entry" => delete_entry(ctx, args),
         "copy_to_clipboard" => copy_to_clipboard(ctx, args),
+        "use_recovery_code" => use_recovery_code(ctx, args),
         "dev_secrets" => dev_secrets(),
         "status" => status(ctx),
         "sync" => sync(ctx),
@@ -409,6 +427,8 @@ fn get_entry(ctx: &Ctx, args: &Value) -> Answer {
         "expires": secret.expires,
         "has_password": !secret.password.is_empty(),
         "has_otp": secret.otp_uri.is_some(),
+        "recovery_codes_left": recovery::left(&secret.recovery),
+        "recovery_codes_total": secret.recovery.len(),
         "notes_lines": secret.notes.lines().count(),
         // What is in a file never goes through here.
         "files": show::file_names(&store, &path),
@@ -430,6 +450,7 @@ fn create_entry(ctx: &Ctx, args: &Value) -> Answer {
         otp_uri: None,
         env: env.flatten(),
         expires: expires.flatten(),
+        recovery: Vec::new(),
         notes: text(args, "notes").unwrap_or_default(),
     };
     let store = ctx.store()?;
@@ -474,6 +495,22 @@ fn update_entry(ctx: &Ctx, args: &Value) -> Answer {
         }
         new.notes.push_str(lines.trim_end_matches('\n'));
     }
+    let is_new_set = args.get("replace_recovery_codes").and_then(Value::as_bool) == Some(true);
+    if let Some(codes) = text(args, "add_recovery_codes").map(Zeroizing::new) {
+        if recovery::read(&codes).is_empty() {
+            return Err(Problem::Said(
+                "There is no code in add_recovery_codes.".into(),
+            ));
+        }
+        if is_new_set {
+            new.recovery.clear();
+        }
+        recovery::add(&mut new.recovery, &codes);
+    } else if is_new_set {
+        return Err(Problem::Said(
+            "replace_recovery_codes needs add_recovery_codes.".into(),
+        ));
+    }
     if args.get("new_password").and_then(Value::as_bool) == Some(true) {
         new.password = generate(&recipe(args)).password;
     }
@@ -484,7 +521,13 @@ fn update_entry(ctx: &Ctx, args: &Value) -> Answer {
     store.update(&path, &new, &changed)?;
     ctx.remember(&path, &new, false);
     let sent = send_after_change(ctx, &store).sent;
-    Ok(json!({ "path": path, "changed": changed, "sent": sent }))
+    let mut answer = json!({ "path": path, "changed": changed, "sent": sent });
+    if changed.contains(&"recovery") {
+        // To be compared with what the site showed.
+        answer["recovery_codes_left"] = json!(recovery::left(&new.recovery));
+        answer["recovery_codes_total"] = json!(new.recovery.len());
+    }
+    Ok(answer)
 }
 
 fn move_entry(ctx: &Ctx, args: &Value) -> Answer {
@@ -545,6 +588,29 @@ fn copy_to_clipboard(ctx: &Ctx, args: &Value) -> Answer {
     })?;
     ctx.remember(&path, &secret, true);
     Ok(json!({ "path": path, "field": field, "copied": true, "cleared_after_seconds": seconds }))
+}
+
+fn use_recovery_code(ctx: &Ctx, args: &Value) -> Answer {
+    let path = required(args, "path")?;
+    let store = ctx.store()?;
+    let secret = store.read(&path)?;
+    let Some(next) = secret.recovery.iter().find(|code| code.used.is_none()) else {
+        return Err(Problem::Said(format!("{path} has no recovery code left.")));
+    };
+    let seconds = clipboard::copy_secret(&next.code).map_err(|error| {
+        let detail = error.to_string();
+        Problem::Failed(Failure::with_detail(ctx.m.clipboard_failed(), detail))
+    })?;
+    let secret = store.mark_recovery_code(&path, &next.code, Some(ctx.clock.today()))?;
+    ctx.remember(&path, &secret, true);
+    let sent = send_after_change(ctx, &store).sent;
+    Ok(json!({
+        "path": path,
+        "copied": true,
+        "cleared_after_seconds": seconds,
+        "recovery_codes_left": recovery::left(&secret.recovery),
+        "sent": sent,
+    }))
 }
 
 fn dev_secrets() -> Answer {

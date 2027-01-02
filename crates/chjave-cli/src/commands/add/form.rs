@@ -130,6 +130,7 @@ impl Form {
             otp_uri: filled(&self.otp_uri),
             env: None,
             expires: None,
+            recovery: Vec::new(),
             notes: String::new(),
         }
     }

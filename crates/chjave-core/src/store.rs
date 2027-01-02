@@ -21,9 +21,11 @@ use std::thread;
 use crate::attachment::{normal, quarantine};
 use crate::backend::Backend;
 use crate::change::Change;
+use crate::dev::Day;
 use crate::error::{Error, Result};
 use crate::files::{Before, put_back, write_atomically};
 use crate::git::{Commit, Repository, Side};
+use crate::recovery;
 use crate::secret::Secret;
 use crate::space::{Event, Space, full_name, side_by_side};
 use crate::turn::Turn;
@@ -379,6 +381,18 @@ impl Store {
         })
     }
 
+    /// Marks a recovery code of an entry as used on a day, or as good again
+    /// (None), and gives the entry as it is then. The entry is read again
+    /// first: nothing is written when another device did it already, or took
+    /// the code off.
+    pub fn mark_recovery_code(&self, path: &str, code: &str, used: Option<Day>) -> Result<Secret> {
+        let mut secret = self.read(path)?;
+        if recovery::mark(&mut secret.recovery, code, used) {
+            self.update(path, &secret, &["recovery"])?;
+        }
+        Ok(secret)
+    }
+
     /// The versions of an entry, newest first: one per change, across its
     /// renames. Empty when the store has no history.
     pub fn versions(&self, path: &str) -> Result<Vec<Version>> {
@@ -416,6 +430,10 @@ impl Store {
                 "otp" => restored.otp_uri.clone_from(&old.otp_uri),
                 "env" => restored.env.clone_from(&old.env),
                 "expires" => restored.expires.clone_from(&old.expires),
+                "recovery" => {
+                    restored.recovery.clone_from(&old.recovery);
+                    recovery::keep_used(&mut restored.recovery, &current.recovery);
+                }
                 "notes" => restored.notes.clone_from(&old.notes),
                 _ => {}
             }

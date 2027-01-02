@@ -5,13 +5,15 @@
 //! the field away. What changed says "not saved yet" until `ctrl-s`: until
 //! then nothing is written, and `esc` leaves the entry as it was.
 //!
-//! The password, the two-factor secret and the notes are never shown. As
+//! The password, the two-factor secret, the recovery codes and the notes
+//! are never shown. As
 //! for `add`, nothing here reads a key or writes a character: it is all
 //! tested.
 
 use chjave_core::dev::{Day, is_variable_name};
 use chjave_core::generate::{Generated, Recipe, generate};
 use chjave_core::otp;
+use chjave_core::recovery;
 use chjave_core::secret::Secret;
 use unicode_width::UnicodeWidthStr;
 use zeroize::Zeroizing;
@@ -85,7 +87,7 @@ impl<'a> Card<'a> {
             Field::Url => Some(&mut self.new.url),
             Field::Env => Some(&mut self.new.env),
             Field::Expires => Some(&mut self.new.expires),
-            Field::Password | Field::Otp | Field::Notes => None,
+            Field::Password | Field::Otp | Field::Recovery | Field::Notes => None,
         }
     }
 
@@ -129,6 +131,10 @@ impl<'a> Card<'a> {
                     }
                 }
             }
+            // As the site shows them: those not there yet are added.
+            Field::Recovery => {
+                recovery::add(&mut self.new.recovery, value);
+            }
             // Lines are added to the notes, never put in their place.
             Field::Notes if value.is_empty() => {}
             Field::Notes => {
@@ -164,6 +170,7 @@ impl<'a> Card<'a> {
         match field {
             Field::Password => {}
             Field::Otp => self.new.otp_uri = None,
+            Field::Recovery => self.new.recovery.clear(),
             Field::Notes => self.new.notes.clear(),
             _ => {
                 if let Some(value) = self.plain_value(field) {
@@ -175,13 +182,14 @@ impl<'a> Card<'a> {
 
     fn insert(&mut self, text: &str) {
         let field = self.field();
-        // Pasted notes keep their lines. Anywhere else a line break is not
-        // part of the value.
+        // Pasted notes and recovery codes keep their lines. Anywhere else a
+        // line break is not part of the value.
+        let has_lines = matches!(field, Field::Notes | Field::Recovery);
         let text: String = text
             .replace("\r\n", "\n")
             .replace('\r', "\n")
             .chars()
-            .filter(|c| !c.is_control() || (field == Field::Notes && *c == '\n'))
+            .filter(|c| !c.is_control() || (has_lines && *c == '\n'))
             .collect();
         match &mut self.typing {
             Some(typed) => typed.push_str(&text),
@@ -231,6 +239,11 @@ impl<'a> Card<'a> {
                 Some(_) => Line::new().text(m.yes_no(true)),
                 None => nothing(),
             },
+            Field::Recovery if self.new.recovery.is_empty() => nothing(),
+            Field::Recovery => {
+                let codes = &self.new.recovery;
+                Line::new().text(m.recovery_left(recovery::left(codes), codes.len()))
+            }
             Field::Notes if self.new.notes.is_empty() => nothing(),
             Field::Notes => Line::new().text(m.hidden_lines(self.new.notes.lines().count())),
         }
@@ -244,6 +257,7 @@ impl<'a> Card<'a> {
             let invitation = match field {
                 Field::Password => m.add_type_it(),
                 Field::Otp => m.edit_paste_otp(),
+                Field::Recovery => m.recovery_paste().to_string(),
                 Field::Notes => m.edit_add_a_line(),
                 Field::Expires => m.completion_message("date").to_string(),
                 _ => m.edit_empty_removes(),
@@ -253,6 +267,11 @@ impl<'a> Card<'a> {
         match field {
             // A secret is never echoed: a mask of fixed width instead.
             Field::Password | Field::Otp => (Line::new().text(MASK), MASK.width()),
+            Field::Recovery => {
+                let found = m.recovery_found(recovery::read(typed).len());
+                let width = found.width();
+                (Line::new().text(found), width)
+            }
             _ => {
                 let shown = typed.replace('\n', " ⏎ ");
                 let width = shown.width();
@@ -424,6 +443,7 @@ mod tests {
                 "    identifiant    ops",
                 "    site web       ovh.com",
                 "    code 2fa       —",
+                "    secours        —",
                 "    variable       —",
                 "    expire le      —",
                 "    notes          1 ligne masquée",
@@ -511,27 +531,45 @@ mod tests {
     }
 
     #[test]
+    fn pasted_recovery_codes_are_added_and_hidden() {
+        let old = Secret::parse("pw\nrecovery code used 2027-01-02: 1111-aaaa\n");
+        let mut keys = vec![Key::Down; 4];
+        keys.push(Key::Text("* 1111-aaaa\r\n* 2222-bbbb\r\n".to_string()));
+        let (_, _, screen) = play(&old, keys.clone());
+        assert_eq!(screen[6], " ?  secours        2 codes trouvés");
+        keys.push(Key::Enter);
+        let (_, secret, screen) = play(&old, keys);
+        assert_eq!(secret.recovery.len(), 2);
+        assert!(secret.recovery[0].used.is_some());
+        assert_eq!(
+            screen[6],
+            "    secours        1 code restant sur 2 · pas encore enregistré"
+        );
+        assert!(!screen.join("\n").contains("bbbb"), "{screen:?}");
+    }
+
+    #[test]
     fn a_wrong_value_is_refused_and_says_why() {
         let old = old();
-        let mut keys = vec![Key::Down; 4];
+        let mut keys = vec![Key::Down; 5];
         keys.push(Key::Enter);
         keys.extend(text("1 bad"));
         keys.push(Key::Save);
         let (progress, secret, screen) = play(&old, keys);
         assert_eq!(progress, Progress::Continue);
         assert_eq!(secret.env, None);
-        assert!(screen[7].contains("nom de variable"), "{screen:?}");
+        assert!(screen[8].contains("nom de variable"), "{screen:?}");
     }
 
     #[test]
     fn notes_gain_lines_and_keep_theirs() {
         let old = old();
-        let mut keys = vec![Key::Down; 6];
+        let mut keys = vec![Key::Down; 7];
         keys.push(Key::Text("support: 09\r\nask for Nour".to_string()));
         keys.push(Key::Enter);
         let (_, secret, screen) = play(&old, keys);
         assert_eq!(secret.notes, "recovery 1234\nsupport: 09\nask for Nour");
-        assert!(screen[8].contains("3 lignes masquées"), "{screen:?}");
+        assert!(screen[9].contains("3 lignes masquées"), "{screen:?}");
     }
 
     #[test]

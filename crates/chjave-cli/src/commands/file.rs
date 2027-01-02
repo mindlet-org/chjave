@@ -1,5 +1,5 @@
 //! `chjave file`: the files kept with an entry. A contract, a `.p8` key,
-//! recovery codes.
+//! a scan.
 //!
 //! `ls` decrypts nothing. `add` says what does not go without saying: the
 //! name of a file can be read by whoever has the repository, and Git keeps
