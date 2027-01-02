@@ -6,6 +6,27 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-02
+
+The recovery codes of a site are kept one by one, and crossed out once used.
+
+### Added
+
+- **Recovery codes have their own place in an entry**, on the Mac, on the iPhone and in the
+  terminal. Paste what the site gives, whole: a numbered list, columns, the text of its file, a
+  phrase of twelve words. Chjave finds the codes and shows them before you save.
+- **A code that is used is crossed out**, with the day. `⌘⇧U` on the Mac, the button of a code on
+  the iPhone and `chjave recovery use` copy one and cross it out in one gesture; the box beside it
+  puts it back. What is left is always counted.
+- **An entry may hold recovery codes and no password.**
+- **`chjave recovery`**: `add`, `ls`, `use`, `undo` and `rm`. An assistant can keep the codes of a
+  site and copy the next one for you; it is never given them back.
+
+They are lines that `pass` shows as they are: `recovery code: 1234-5678`, then `recovery code used
+2027-01-02: 1234-5678`. An older Chjave shows them among the notes, and keeps them. Two devices
+that each used a code do not undo each other, and restoring an old version does not make a used
+code look good again.
+
 ## [0.8.1] - 2026-12-30
 
 Chjave rests when nothing changes, finds faster, and writes what was asked or nothing.

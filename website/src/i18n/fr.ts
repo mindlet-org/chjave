@@ -118,9 +118,10 @@ export const fr: Dict = {
     rows: [
       { keys: ['⌥', 'Espace'], title: 'Recherche rapide', text: 'Par-dessus toutes les apps, pour les mots de passe et les codes 2FA.' },
       { keys: ['⌘', '↵'], title: 'Code 2FA', text: 'Copié comme un mot de passe. Ajoute-le depuis un QR code collé, déposé ou capturé.' },
+      { keys: ['⌘', '⇧', 'U'], title: 'Codes de secours', text: 'Collés comme le site les donne. Un geste en copie un et le raye de la liste.' },
       { keys: ['⌘', 'Y'], title: 'Historique', text: 'Chaque version d’une entrée, ce qui a changé, et le retour en arrière.' },
       { keys: ['⌘', '5'], title: 'Santé', text: 'Mots de passe faibles, réutilisés ou anciens, chacun avec le bouton qui règle le problème.' },
-      { keys: ['⌘', '⇧', 'F'], title: 'Fichiers', text: 'Contrats, clés et codes de secours, chiffrés et gardés avec une entrée.' },
+      { keys: ['⌘', '⇧', 'F'], title: 'Fichiers', text: 'Contrats, clés et scans, chiffrés et gardés avec une entrée.' },
       { keys: ['⌘', '⇧', 'I'], title: 'Import', text: 'Depuis Mots de passe d’Apple, Bitwarden, 1Password, Chrome et Firefox.' },
       { keys: ['⌘', '⇧', 'E'], title: 'Espace partagé', text: 'Transforme un dossier en dossier commun.' },
       { keys: ['⌘', 'L'], title: 'Verrouiller', text: 'Se rouvre avec Touch ID.' },
